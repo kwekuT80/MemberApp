@@ -821,7 +821,7 @@ export default function AnnualDuesStatement({
           <strong>Audit Benchmark Notice:</strong> {financial.benchmarkName}. Threshold required for good standing at this point in the fraternal year is <strong>{formatCurrency(financial.requiredDuesThreshold)}</strong>.
         </div>
 
-        {/* CERTIFICATION SIGNATURE BLOCK */}
+        {/* ELECTRONIC ISSUANCE & OFFICER ATTRIBUTION BLOCK */}
         <div style={{
           display: 'grid',
           gridTemplateColumns: '1fr 1fr',
@@ -832,21 +832,23 @@ export default function AnnualDuesStatement({
           pageBreakInside: 'avoid'
         }}>
           <div>
-            <div style={{ borderBottom: '1px solid #0F172A', width: '75%', marginBottom: 6 }} />
-            <div style={{ fontSize: 12, fontWeight: 800, color: '#10233F' }}>
-              Financial Secretary
+            <div style={{ fontSize: 10.5, fontWeight: 800, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.6 }}>
+              Issued Electronically By
+            </div>
+            <div style={{ fontSize: 12.5, fontWeight: 800, color: '#10233F', marginTop: 2 }}>
+              Office of the Financial Secretary
             </div>
             <div style={{ fontSize: 11, color: '#64748B' }}>
               St. Margaret-Mary Commandery #500
             </div>
             <div style={{ fontSize: 10, color: '#94A3B8', marginTop: 2 }}>
-              Certified Official Financial Statement
+              Official soft-copy statement • Valid without physical signature
             </div>
           </div>
 
           <div style={{ textAlign: 'right', fontSize: 11, color: '#64748B' }}>
             <div>Document Ref: <strong style={{ color: '#10233F', fontFamily: 'monospace' }}>{statementRef}</strong></div>
-            <div style={{ marginTop: 2 }}>Certified as of: <strong>{statementDateFormatted}</strong></div>
+            <div style={{ marginTop: 2 }}>Generated on: <strong>{statementDateFormatted}</strong></div>
           </div>
         </div>
       </div>

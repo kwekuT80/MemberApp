@@ -189,31 +189,30 @@ export default function WelfareAuditClient() {
         )}
       </div>
 
-      {/* Official Welfare Treasurer Signature Block */}
+      {/* Official Electronic Welfare Treasurer Attribution Block */}
       <div
         style={{
-          marginTop: 28,
-          paddingTop: 18,
+          marginTop: 24,
+          paddingTop: 16,
           borderTop: '1px dashed #CBD5E1',
           display: 'flex',
           justifyContent: 'space-between',
-          alignItems: 'flex-end',
+          alignItems: 'center',
           flexWrap: 'wrap',
-          gap: 16,
+          gap: 12,
           pageBreakInside: 'avoid',
         }}
       >
         <div>
-          <div style={{ borderBottom: '1px solid #0F172A', width: 240, height: 28, marginBottom: 6 }} />
-          <div style={{ fontSize: 13, fontWeight: 800, color: '#0F172A' }}>
-            Welfare Treasurer
+          <div style={{ fontSize: 12.5, fontWeight: 800, color: '#0F172A' }}>
+            Issued Electronically by the Welfare Treasurer
           </div>
           <div style={{ fontSize: 11, color: '#64748B' }}>
             St. Margaret-Mary Commandery #500 • Welfare Financial Audit Journal
           </div>
         </div>
         <div style={{ fontSize: 11, color: '#64748B', textAlign: 'right' }}>
-          <div>Certified Welfare Financial Report</div>
+          <div>Official Soft-Copy Welfare Report • Valid without physical signature</div>
           <div>Generated on {new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
         </div>
       </div>

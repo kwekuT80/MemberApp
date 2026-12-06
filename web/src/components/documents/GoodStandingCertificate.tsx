@@ -443,34 +443,52 @@ export default function GoodStandingCertificate({
             </div>
           </div>
 
-          {/* SIGNATURE BLOCK (TRI-OFFICER ATTESTATION) */}
+          {/* DIGITAL TRI-OFFICER ATTESTATION BLOCK */}
           <div style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(3, 1fr)',
-            gap: 24,
-            marginTop: 36,
+            gap: 16,
+            marginTop: 26,
             paddingTop: 16,
+            borderTop: '1px dashed #CBD5E1',
             textAlign: 'center',
             fontFamily: 'Inter, sans-serif',
             pageBreakInside: 'avoid'
           }}>
-            <div>
-              <div style={{ borderBottom: '1px solid #0F172A', width: '80%', margin: '0 auto 6px' }} />
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#10233F' }}>Secretary</div>
-              <div style={{ fontSize: 11, color: '#64748B' }}>Secretariat &amp; Attendance</div>
+            <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 8, padding: '10px 12px' }}>
+              <div style={{ fontSize: 10, fontWeight: 800, color: '#15803D', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                ✓ Verified Roll Input
+              </div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#10233F', marginTop: 3 }}>Secretary</div>
+              <div style={{ fontSize: 10.5, color: '#64748B' }}>Membership &amp; Attendance</div>
             </div>
 
-            <div>
-              <div style={{ borderBottom: '1px solid #0F172A', width: '80%', margin: '0 auto 6px' }} />
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#10233F' }}>Financial Secretary</div>
-              <div style={{ fontSize: 11, color: '#64748B' }}>Dues &amp; Accounts</div>
+            <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 8, padding: '10px 12px' }}>
+              <div style={{ fontSize: 10, fontWeight: 800, color: '#15803D', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                ✓ Verified Ledger Input
+              </div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#10233F', marginTop: 3 }}>Financial Secretary</div>
+              <div style={{ fontSize: 10.5, color: '#64748B' }}>Annual Dues &amp; Accounts</div>
             </div>
 
-            <div>
-              <div style={{ borderBottom: '1px solid #0F172A', width: '80%', margin: '0 auto 6px' }} />
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#10233F' }}>Welfare Treasurer</div>
-              <div style={{ fontSize: 11, color: '#64748B' }}>Commandery Welfare Scheme</div>
+            <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 8, padding: '10px 12px' }}>
+              <div style={{ fontSize: 10, fontWeight: 800, color: '#15803D', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                ✓ Verified Scheme Input
+              </div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#10233F', marginTop: 3 }}>Welfare Treasurer</div>
+              <div style={{ fontSize: 10.5, color: '#64748B' }}>Commandery Welfare Scheme</div>
             </div>
+          </div>
+
+          <div style={{
+            marginTop: 12,
+            textAlign: 'center',
+            fontSize: 10.5,
+            color: '#64748B',
+            fontStyle: 'italic',
+            fontFamily: 'Inter, sans-serif'
+          }}>
+            Issued electronically from verified Commandery #500 records. Valid in soft copy without physical signature; scan QR code above to confirm live status.
           </div>
 
           {/* FOOTER STATUTORY NOTICE */}

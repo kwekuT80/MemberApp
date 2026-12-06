@@ -140,26 +140,23 @@ export default function DelinquencyPrintView({ buckets, totalOutstanding, curren
 
     .balance { text-align: right; color: #dc2626; font-weight: 700; }
 
-    .signature-block {
-      margin-top: 48px;
-      padding-top: 16px;
+    .attribution-block {
+      margin-top: 36px;
+      padding-top: 14px;
       border-top: 1px dashed #cbd5e1;
       display: flex;
       justify-content: space-between;
-      align-items: flex-end;
+      align-items: center;
       page-break-inside: avoid;
     }
 
-    .sig-line {
-      width: 240px;
-      border-top: 1px solid #0f172a;
-      padding-top: 6px;
+    .attr-office {
       font-size: 13px;
       font-weight: 800;
       color: #0f172a;
     }
 
-    .sig-sub {
+    .attr-sub {
       font-size: 11px;
       color: #64748b;
     }
@@ -224,12 +221,12 @@ export default function DelinquencyPrintView({ buckets, totalOutstanding, curren
       </div>
     `).join('\n\n')}
 
-    <div class="signature-block">
+    <div class="attribution-block">
       <div>
-        <div class="sig-line">Financial Secretary</div>
-        <div class="sig-sub">St. Margaret-Mary Commandery #500 • Signature &amp; Date</div>
+        <div class="attr-office">Issued Electronically by the Financial Secretary</div>
+        <div class="attr-sub">St. Margaret-Mary Commandery #500</div>
       </div>
-      <div class="sig-sub">Certified Official Financial Report</div>
+      <div class="attr-sub">Official Soft-Copy Report • Valid without physical signature</div>
     </div>
 
     <div class="footer">

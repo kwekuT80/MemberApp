@@ -556,7 +556,7 @@ export default async function PersonalReportPage() {
           <AttendanceLogAccordion records={attendance?.records || []} />
         </div>
 
-        {/* Section 5: Official Tri-Officer Good Standing Endorsement */}
+        {/* Section 5: Official Electronic Tri-Officer Record Attribution */}
         <div
           style={{
             marginTop: 28,
@@ -565,24 +565,21 @@ export default async function PersonalReportPage() {
             pageBreakInside: 'avoid',
           }}
         >
-          <div style={{ fontSize: 11.5, color: '#64748B', fontStyle: 'italic', marginBottom: 20, textAlign: 'center' }}>
-            &ldquo;Attested by the three reporting officers reflecting Membership &amp; Attendance (Secretary), Annual Dues Assessment (Financial Secretary), and Welfare Scheme (Welfare Treasurer).&rdquo;
+          <div style={{ fontSize: 11.5, color: '#64748B', fontStyle: 'italic', marginBottom: 14, textAlign: 'center' }}>
+            Compiled electronically from verified Commandery #500 records (valid in soft copy without physical signature):
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 24, textAlign: 'center' }}>
-            <div>
-              <div style={{ borderBottom: '1px solid #0F172A', height: 32, marginBottom: 6 }} />
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16, textAlign: 'center' }}>
+            <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 10, padding: '12px 14px' }}>
               <div style={{ fontSize: 12, fontWeight: 800, color: '#0F172A' }}>Secretary</div>
-              <div style={{ fontSize: 11, color: '#64748B' }}>Roll &amp; Attendance</div>
+              <div style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>Roll &amp; Attendance</div>
             </div>
-            <div>
-              <div style={{ borderBottom: '1px solid #0F172A', height: 32, marginBottom: 6 }} />
+            <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 10, padding: '12px 14px' }}>
               <div style={{ fontSize: 12, fontWeight: 800, color: '#0F172A' }}>Financial Secretary</div>
-              <div style={{ fontSize: 11, color: '#64748B' }}>Dues &amp; Accounts</div>
+              <div style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>Dues &amp; Accounts</div>
             </div>
-            <div>
-              <div style={{ borderBottom: '1px solid #0F172A', height: 32, marginBottom: 6 }} />
+            <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 10, padding: '12px 14px' }}>
               <div style={{ fontSize: 12, fontWeight: 800, color: '#0F172A' }}>Welfare Treasurer</div>
-              <div style={{ fontSize: 11, color: '#64748B' }}>Welfare Scheme</div>
+              <div style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>Welfare Scheme</div>
             </div>
           </div>
         </div>

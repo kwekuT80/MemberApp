@@ -319,33 +319,30 @@ export default function StandingCertificateCard({
         </div>
       )}
 
-      {/* Official Endorsement & Tri-Officer Attestation Block */}
+      {/* Official Electronic Tri-Officer Attribution Block */}
       {showSignatureBlock && !isDeceased && (
-        <div style={{ marginTop: 32, paddingTop: 18, borderTop: '1px solid #CBD5E1', pageBreakInside: 'avoid' }}>
-          <div style={{ fontSize: 11, color: '#64748B', fontStyle: 'italic', marginBottom: 18, textAlign: 'center' }}>
-            &ldquo;We hereby attest and endorse that this official Good Standing Report accurately reflects the attendance, dues assessment, and welfare standing records of the above-named brother in accordance with the Constitution and regulations of the Order.&rdquo;
+        <div style={{ marginTop: 28, paddingTop: 18, borderTop: '1px dashed #CBD5E1', pageBreakInside: 'avoid' }}>
+          <div style={{ fontSize: 11, color: '#64748B', fontStyle: 'italic', marginBottom: 14, textAlign: 'center' }}>
+            Compiled electronically from verified records of the three reporting officers (valid in soft copy without physical signature):
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 24, textAlign: 'center' }}>
-            <div>
-              <div style={{ borderBottom: '1px solid #94A3B8', height: 36, marginBottom: 6 }}></div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14, textAlign: 'center' }}>
+            <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 8, padding: '10px 12px' }}>
               <div style={{ fontSize: 11.5, fontWeight: 900, color: '#1E293B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
                 Secretary
               </div>
-              <div style={{ fontSize: 10, color: '#64748B' }}>Roll &amp; Attendance • Signature &amp; Date</div>
+              <div style={{ fontSize: 10.5, color: '#64748B', marginTop: 2 }}>Roll &amp; Attendance Record</div>
             </div>
-            <div>
-              <div style={{ borderBottom: '1px solid #94A3B8', height: 36, marginBottom: 6 }}></div>
+            <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 8, padding: '10px 12px' }}>
               <div style={{ fontSize: 11.5, fontWeight: 900, color: '#1E293B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
                 Financial Secretary
               </div>
-              <div style={{ fontSize: 10, color: '#64748B' }}>Dues &amp; Accounts • Signature &amp; Date</div>
+              <div style={{ fontSize: 10.5, color: '#64748B', marginTop: 2 }}>Dues &amp; Accounts Record</div>
             </div>
-            <div>
-              <div style={{ borderBottom: '1px solid #94A3B8', height: 36, marginBottom: 6 }}></div>
+            <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 8, padding: '10px 12px' }}>
               <div style={{ fontSize: 11.5, fontWeight: 900, color: '#1E293B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
                 Welfare Treasurer
               </div>
-              <div style={{ fontSize: 10, color: '#64748B' }}>Welfare Scheme • Signature &amp; Date</div>
+              <div style={{ fontSize: 10.5, color: '#64748B', marginTop: 2 }}>Welfare Scheme Record</div>
             </div>
           </div>
         </div>

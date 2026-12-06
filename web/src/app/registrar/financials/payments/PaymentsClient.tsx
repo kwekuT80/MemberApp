@@ -396,9 +396,9 @@ export default function PaymentsClient({
             table { width: 100%; border-collapse: collapse; margin-top: 20px; }
             th { text-align: left; padding: 12px; border-bottom: 2px solid #10233f; font-size: 13px; text-transform: uppercase; background: #f1f5f9; }
             td { padding: 12px; border-bottom: 1px solid #eee; font-size: 13px; }
-            .signature-block { margin-top: 48px; padding-top: 16px; border-top: 1px dashed #cbd5e1; display: flex; justify-content: space-between; align-items: flex-end; }
-            .sig-line { width: 240px; border-top: 1px solid #10233f; padding-top: 6px; font-size: 12px; font-weight: 800; color: #10233f; }
-            .sig-sub { font-size: 11px; color: #64748b; }
+            .attribution-block { margin-top: 36px; padding-top: 14px; border-top: 1px dashed #cbd5e1; display: flex; justify-content: space-between; align-items: center; }
+            .attr-office { font-size: 12px; font-weight: 800; color: #10233f; }
+            .attr-sub { font-size: 11px; color: #64748b; }
             .footer { margin-top: 32px; text-align: center; font-size: 11px; color: #64748b; }
             @page { margin: 1.5cm; }
           </style>
@@ -431,12 +431,12 @@ export default function PaymentsClient({
             </tbody>
           </table>
 
-          <div class="signature-block">
+          <div class="attribution-block">
             <div>
-              <div class="sig-line">Financial Secretary</div>
-              <div class="sig-sub">St. Margaret-Mary Commandery #500 • Signature &amp; Date</div>
+              <div class="attr-office">Issued Electronically by the Financial Secretary</div>
+              <div class="attr-sub">St. Margaret-Mary Commandery #500</div>
             </div>
-            <div class="sig-sub">Certified Official Financial Report</div>
+            <div class="attr-sub">Official Soft-Copy Report • Valid without physical signature</div>
           </div>
 
           <div class="footer">
