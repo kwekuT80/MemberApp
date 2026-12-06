@@ -374,7 +374,7 @@ export default function MemberServiceJourneyTimeline({
         dateStr: toDate,
         formattedDate: member.transfer_date ? formatDisplayDate(member.transfer_date) : 'Transfer Date Unrecorded',
         title: 'Transferred Out of Commandery #500',
-        subtitle: member.transfer_to ? `Affiliated to: ${member.transfer_to}` : 'Transferred to Sister Commandery',
+        subtitle: member.transfer_to ? `Affiliated to: ${member.transfer_to}` : 'Transferred to Fellow Commandery',
         description: 'Departed St. Margaret-Mary Commandery #500 upon official fraternal transfer to another commandery.',
         badge: '📦 Transfer Out',
         icon: '📦',

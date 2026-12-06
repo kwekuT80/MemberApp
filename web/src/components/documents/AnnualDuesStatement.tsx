@@ -847,9 +847,6 @@ export default function AnnualDuesStatement({
           <div style={{ textAlign: 'right', fontSize: 11, color: '#64748B' }}>
             <div>Document Ref: <strong style={{ color: '#10233F', fontFamily: 'monospace' }}>{statementRef}</strong></div>
             <div style={{ marginTop: 2 }}>Certified as of: <strong>{statementDateFormatted}</strong></div>
-            <div style={{ marginTop: 4, fontSize: 10, color: '#94A3B8' }}>
-              Ghana Data Protection Act (Act 843) Protected
-            </div>
           </div>
         </div>
       </div>

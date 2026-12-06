@@ -255,7 +255,7 @@ export default function GoodStandingCertificate({
               marginTop: 6,
               fontFamily: 'Inter, sans-serif'
             }}>
-              Pro Deo et Patria (For God and Country)
+              For God and Country
             </div>
           </div>
 
@@ -281,7 +281,7 @@ export default function GoodStandingCertificate({
 
           {/* FORMAL PREAMBLE & BROTHER RECOGNITION */}
           <div style={{ textAlign: 'center', fontSize: 15, margin: '14px 0 6px', color: '#334155' }}>
-            Be it known to all Sir Knights, Grand Officers, and Sister Commanderies across the Order that:
+            Be it known to all Knights, Officers, and Fellow Commanderies across the Order that:
           </div>
 
           <div style={{ 
@@ -312,8 +312,6 @@ export default function GoodStandingCertificate({
               color: '#475569',
               fontFamily: 'Inter, sans-serif'
             }}>
-              <span>Commandery ID: <strong style={{ color: '#0F172A' }}>KSJI-{member.id?.slice(0, 8).toUpperCase()}</strong></span>
-              <span>•</span>
               <span>Intake Date: <strong style={{ color: '#0F172A' }}>{formatDisplayDate(member.date_joined)}</strong></span>
               <span>•</span>
               <span style={{ color: '#10233F', fontWeight: 700 }}>{degreeDetail.icon} {degreeDetail.badgeLabel}</span>
@@ -483,7 +481,7 @@ export default function GoodStandingCertificate({
             color: '#94A3B8',
             fontFamily: 'Inter, sans-serif'
           }}>
-            Knights of St. John International • St. Margaret-Mary Commandery #500 • Issued in accordance with Constitutional Rules & Ghana Data Protection Act 2012 (Act 843).
+            Knights of St. John International • St. Margaret-Mary Commandery #500 • Issued in accordance with Constitutional Rules.
           </div>
         </div>
       </div>

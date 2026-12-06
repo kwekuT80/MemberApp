@@ -35,7 +35,7 @@ export default async function LoginPage() {
         <div style={{ borderTop: '1px solid #E2E8F0', paddingTop: 16, textAlign: 'center', fontSize: 12, color: '#64748B' }}>
           <div>Knights of St. John International • St. Margaret-Mary Parish</div>
           <div style={{ marginTop: 4, fontSize: 11, color: '#94A3B8' }}>
-            🔒 TLS 1.3 & AES-256 Encrypted • Ghana Data Protection Act 2012 Certified
+            🔒 Encrypted Member Portal (TLS 1.3 &amp; AES-256)
           </div>
         </div>
       </div>
