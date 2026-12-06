@@ -257,7 +257,7 @@ export default function AnnualDuesStatement({
               Dansoman, Accra • Under the Jurisdiction of Accra West Grand Commandery
             </div>
             <div style={{ fontSize: 11.5, color: '#64748B', marginTop: 2 }}>
-              Office of the Financial Registrar & Treasury Secretariat
+              Office of the Financial Secretary & Treasury Secretariat
             </div>
           </div>
 
@@ -834,7 +834,7 @@ export default function AnnualDuesStatement({
           <div>
             <div style={{ borderBottom: '1px solid #0F172A', width: '75%', marginBottom: 6 }} />
             <div style={{ fontSize: 12, fontWeight: 800, color: '#10233F' }}>
-              Financial Secretary / Registrar
+              Financial Secretary
             </div>
             <div style={{ fontSize: 11, color: '#64748B' }}>
               St. Margaret-Mary Commandery #500

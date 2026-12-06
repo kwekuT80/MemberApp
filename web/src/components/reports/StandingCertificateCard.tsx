@@ -319,26 +319,33 @@ export default function StandingCertificateCard({
         </div>
       )}
 
-      {/* Official Endorsement & Attestation Block */}
+      {/* Official Endorsement & Tri-Officer Attestation Block */}
       {showSignatureBlock && !isDeceased && (
-        <div style={{ marginTop: 32, paddingTop: 18, borderTop: '1px solid #CBD5E1' }}>
+        <div style={{ marginTop: 32, paddingTop: 18, borderTop: '1px solid #CBD5E1', pageBreakInside: 'avoid' }}>
           <div style={{ fontSize: 11, color: '#64748B', fontStyle: 'italic', marginBottom: 18, textAlign: 'center' }}>
-            "We hereby attest and endorse that this official statement accurately reflects the standing and records of the above-named member in accordance with the Constitution and regulations of the Order."
+            &ldquo;We hereby attest and endorse that this official Good Standing Report accurately reflects the attendance, dues assessment, and welfare standing records of the above-named brother in accordance with the Constitution and regulations of the Order.&rdquo;
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 40 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 24, textAlign: 'center' }}>
             <div>
               <div style={{ borderBottom: '1px solid #94A3B8', height: 36, marginBottom: 6 }}></div>
               <div style={{ fontSize: 11.5, fontWeight: 900, color: '#1E293B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                Correspondence & Recording Secretary
+                Secretary
               </div>
-              <div style={{ fontSize: 10, color: '#64748B' }}>Signature & Date</div>
+              <div style={{ fontSize: 10, color: '#64748B' }}>Roll &amp; Attendance • Signature &amp; Date</div>
             </div>
             <div>
               <div style={{ borderBottom: '1px solid #94A3B8', height: 36, marginBottom: 6 }}></div>
               <div style={{ fontSize: 11.5, fontWeight: 900, color: '#1E293B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                Worthy President
+                Financial Secretary
               </div>
-              <div style={{ fontSize: 10, color: '#64748B' }}>Signature, Seal & Endorsement</div>
+              <div style={{ fontSize: 10, color: '#64748B' }}>Dues &amp; Accounts • Signature &amp; Date</div>
+            </div>
+            <div>
+              <div style={{ borderBottom: '1px solid #94A3B8', height: 36, marginBottom: 6 }}></div>
+              <div style={{ fontSize: 11.5, fontWeight: 900, color: '#1E293B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                Welfare Treasurer
+              </div>
+              <div style={{ fontSize: 10, color: '#64748B' }}>Welfare Scheme • Signature &amp; Date</div>
             </div>
           </div>
         </div>

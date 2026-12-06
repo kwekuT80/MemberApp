@@ -445,7 +445,7 @@ export default function GoodStandingCertificate({
             </div>
           </div>
 
-          {/* SIGNATURE BLOCK */}
+          {/* SIGNATURE BLOCK (TRI-OFFICER ATTESTATION) */}
           <div style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(3, 1fr)',
@@ -453,24 +453,25 @@ export default function GoodStandingCertificate({
             marginTop: 36,
             paddingTop: 16,
             textAlign: 'center',
-            fontFamily: 'Inter, sans-serif'
+            fontFamily: 'Inter, sans-serif',
+            pageBreakInside: 'avoid'
           }}>
             <div>
               <div style={{ borderBottom: '1px solid #0F172A', width: '80%', margin: '0 auto 6px' }} />
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#10233F' }}>Worthy President</div>
-              <div style={{ fontSize: 11, color: '#64748B' }}>Commandery #500</div>
-            </div>
-
-            <div>
-              <div style={{ borderBottom: '1px solid #0F172A', width: '80%', margin: '0 auto 6px' }} />
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#10233F' }}>Recording & Corr. Secretary</div>
-              <div style={{ fontSize: 11, color: '#64748B' }}>Secretariat</div>
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#10233F' }}>Secretary</div>
+              <div style={{ fontSize: 11, color: '#64748B' }}>Secretariat &amp; Attendance</div>
             </div>
 
             <div>
               <div style={{ borderBottom: '1px solid #0F172A', width: '80%', margin: '0 auto 6px' }} />
               <div style={{ fontSize: 12, fontWeight: 800, color: '#10233F' }}>Financial Secretary</div>
-              <div style={{ fontSize: 11, color: '#64748B' }}>Treasury & Accounts</div>
+              <div style={{ fontSize: 11, color: '#64748B' }}>Dues &amp; Accounts</div>
+            </div>
+
+            <div>
+              <div style={{ borderBottom: '1px solid #0F172A', width: '80%', margin: '0 auto 6px' }} />
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#10233F' }}>Welfare Treasurer</div>
+              <div style={{ fontSize: 11, color: '#64748B' }}>Commandery Welfare Scheme</div>
             </div>
           </div>
 

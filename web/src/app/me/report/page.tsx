@@ -556,6 +556,37 @@ export default async function PersonalReportPage() {
           <AttendanceLogAccordion records={attendance?.records || []} />
         </div>
 
+        {/* Section 5: Official Tri-Officer Good Standing Endorsement */}
+        <div
+          style={{
+            marginTop: 28,
+            paddingTop: 20,
+            borderTop: '1px dashed #CBD5E1',
+            pageBreakInside: 'avoid',
+          }}
+        >
+          <div style={{ fontSize: 11.5, color: '#64748B', fontStyle: 'italic', marginBottom: 20, textAlign: 'center' }}>
+            &ldquo;Attested by the three reporting officers reflecting Membership &amp; Attendance (Secretary), Annual Dues Assessment (Financial Secretary), and Welfare Scheme (Welfare Treasurer).&rdquo;
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 24, textAlign: 'center' }}>
+            <div>
+              <div style={{ borderBottom: '1px solid #0F172A', height: 32, marginBottom: 6 }} />
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#0F172A' }}>Secretary</div>
+              <div style={{ fontSize: 11, color: '#64748B' }}>Roll &amp; Attendance</div>
+            </div>
+            <div>
+              <div style={{ borderBottom: '1px solid #0F172A', height: 32, marginBottom: 6 }} />
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#0F172A' }}>Financial Secretary</div>
+              <div style={{ fontSize: 11, color: '#64748B' }}>Dues &amp; Accounts</div>
+            </div>
+            <div>
+              <div style={{ borderBottom: '1px solid #0F172A', height: 32, marginBottom: 6 }} />
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#0F172A' }}>Welfare Treasurer</div>
+              <div style={{ fontSize: 11, color: '#64748B' }}>Welfare Scheme</div>
+            </div>
+          </div>
+        </div>
+
       </div>
     </MemberShell>
   );

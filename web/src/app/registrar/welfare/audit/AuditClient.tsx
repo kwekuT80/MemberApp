@@ -189,6 +189,35 @@ export default function WelfareAuditClient() {
         )}
       </div>
 
+      {/* Official Welfare Treasurer Signature Block */}
+      <div
+        style={{
+          marginTop: 28,
+          paddingTop: 18,
+          borderTop: '1px dashed #CBD5E1',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-end',
+          flexWrap: 'wrap',
+          gap: 16,
+          pageBreakInside: 'avoid',
+        }}
+      >
+        <div>
+          <div style={{ borderBottom: '1px solid #0F172A', width: 240, height: 28, marginBottom: 6 }} />
+          <div style={{ fontSize: 13, fontWeight: 800, color: '#0F172A' }}>
+            Welfare Treasurer
+          </div>
+          <div style={{ fontSize: 11, color: '#64748B' }}>
+            St. Margaret-Mary Commandery #500 • Welfare Financial Audit Journal
+          </div>
+        </div>
+        <div style={{ fontSize: 11, color: '#64748B', textAlign: 'right' }}>
+          <div>Certified Welfare Financial Report</div>
+          <div>Generated on {new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
+        </div>
+      </div>
+
     </div>
   );
 }

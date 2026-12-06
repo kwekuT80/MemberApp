@@ -140,9 +140,33 @@ export default function DelinquencyPrintView({ buckets, totalOutstanding, curren
 
     .balance { text-align: right; color: #dc2626; font-weight: 700; }
 
+    .signature-block {
+      margin-top: 48px;
+      padding-top: 16px;
+      border-top: 1px dashed #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      page-break-inside: avoid;
+    }
+
+    .sig-line {
+      width: 240px;
+      border-top: 1px solid #0f172a;
+      padding-top: 6px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .sig-sub {
+      font-size: 11px;
+      color: #64748b;
+    }
+
     .footer {
-      margin-top: 40px;
-      padding-top: 20px;
+      margin-top: 28px;
+      padding-top: 16px;
       border-top: 1px solid #e2e8f0;
       text-align: center;
       color: #94a3b8;
@@ -200,8 +224,16 @@ export default function DelinquencyPrintView({ buckets, totalOutstanding, curren
       </div>
     `).join('\n\n')}
 
+    <div class="signature-block">
+      <div>
+        <div class="sig-line">Financial Secretary</div>
+        <div class="sig-sub">St. Margaret-Mary Commandery #500 • Signature &amp; Date</div>
+      </div>
+      <div class="sig-sub">Certified Official Financial Report</div>
+    </div>
+
     <div class="footer">
-      <p>Knight St. John International — Registrar Financial System</p>
+      <p>Knights of St. John International — Office of the Financial Secretary</p>
       <p>This report is confidential and intended for official use only.</p>
     </div>
   </div>
