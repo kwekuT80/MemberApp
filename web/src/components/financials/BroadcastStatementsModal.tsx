@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { broadcastFinancialStatements } from '@/services/communicationService';
 import { formatDisplayDate } from '@/lib/utils/ksji-logic';
+import SmsSegmentCalculator from '@/components/communications/SmsSegmentCalculator';
 
 interface BroadcastStatementsModalProps {
   isOpen: boolean;
@@ -18,7 +20,13 @@ export default function BroadcastStatementsModal({
   const [channel, setChannel] = useState<'sms' | 'email' | 'both'>('sms');
   const [target, setTarget] = useState<'outstanding_only' | 'all_active'>('outstanding_only');
   const [sending, setSending] = useState(false);
-  const [result, setResult] = useState<{ success: boolean; message: string; totalQueued?: number } | null>(null);
+  const [drainStatus, setDrainStatus] = useState<string | null>(null);
+  const [result, setResult] = useState<{
+    success: boolean;
+    message: string;
+    totalQueued?: number;
+    queueTableMissing?: boolean;
+  } | null>(null);
 
   if (!isOpen) return null;
 
@@ -35,12 +43,13 @@ export default function BroadcastStatementsModal({
   });
 
   const targetCount = target === 'outstanding_only' ? outstandingMembers.length : eligibleMembers.length;
-  const estimatedSmsMinutes = Math.ceil(targetCount * 0.5); // 30 seconds per message (2 SMS/min)
+  const sampleStatementSms = `KSJI Commandery No. 500 Statement (${formatDisplayDate(new Date().toISOString())})\nDear Brother John Mensah,\nAssessed: GHS 1,250.00\nPaid: GHS 800.00\nBalance Due: GHS 450.00\nPlease settle with the Fin Registrar. Fraternally, KSJI 500.`;
 
   const handleDispatch = async (e: React.FormEvent) => {
     e.preventDefault();
     setSending(true);
     setResult(null);
+    setDrainStatus(null);
 
     try {
       const res = await broadcastFinancialStatements({
@@ -52,7 +61,29 @@ export default function BroadcastStatementsModal({
         success: res.success,
         message: res.message,
         totalQueued: res.totalQueued,
+        queueTableMissing: res.queueTableMissing,
       });
+
+      if (!res.queueTableMissing && res.batchId && (res.remaining || 0) > 0) {
+        let rem = res.remaining || 0;
+        let round = 0;
+        let pushed = res.processedNow || 0;
+        while (rem > 0 && round < 30) {
+          round++;
+          setDrainStatus(`Pushing background SMS queue (${pushed} pushed, ${rem} remaining)...`);
+          const procRes = await fetch('/api/communications/queue/process', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ batchId: res.batchId, batchSize: 8 }),
+          });
+          const procJson = await procRes.json();
+          if (!procJson.success) break;
+          pushed += procJson.dispatched || 0;
+          rem = procJson.remaining || 0;
+          if ((procJson.processed || 0) === 0) break;
+        }
+        setDrainStatus(rem === 0 ? `✓ All queued SMS pushed to cellular gateway.` : `${rem} remaining in queue.`);
+      }
     } catch (err: any) {
       setResult({
         success: false,
@@ -212,30 +243,13 @@ export default function BroadcastStatementsModal({
             </div>
           </div>
 
-          {/* Queue Pacing & Safe Rate Limiting Alert */}
+          {/* Live SMS Segment & Cost Estimator */}
           {(channel === 'sms' || channel === 'both') && (
-            <div
-              style={{
-                padding: 12,
-                borderRadius: 8,
-                background: '#eff6ff',
-                border: '1px solid #bfdbfe',
-                display: 'flex',
-                gap: 10,
-                alignItems: 'flex-start',
-              }}
-            >
-              <span style={{ fontSize: 18 }}>⏱️</span>
-              <div style={{ fontSize: 12, color: '#1e40af', lineHeight: 1.4 }}>
-                <strong>Strict Queue Rate Limiter (2 SMS/min):</strong> Outbound messages will be spaced by{' '}
-                <strong>30 seconds</strong> (accommodating multipart SMS segments) using native scheduling via SIM 1 (+233246258166).{' '}
-                {targetCount > 0 && (
-                  <span>
-                    Queue duration: ~{estimatedSmsMinutes} {estimatedSmsMinutes === 1 ? 'minute' : 'minutes'} for {targetCount} brothers.
-                  </span>
-                )}
-              </div>
-            </div>
+            <SmsSegmentCalculator
+              text={sampleStatementSms}
+              recipientCount={targetCount}
+              compact={true}
+            />
           )}
 
           {/* Preview of Statement Text */}
@@ -271,9 +285,21 @@ export default function BroadcastStatementsModal({
                 color: result.success ? '#166534' : '#991b1b',
                 fontSize: 13,
                 fontWeight: 600,
+                display: 'grid',
+                gap: 6,
               }}
             >
-              {result.success ? '✅ ' : '❌ '} {result.message}
+              <div>{result.success ? '✅ ' : '❌ '} {result.message}</div>
+              {drainStatus && (
+                <div style={{ fontSize: 12, color: '#0369a1' }}>⏱️ {drainStatus}</div>
+              )}
+              {result.success && (
+                <div>
+                  <Link href="/registrar/communications/queue" style={{ fontSize: 12, color: '#1d4ed8', fontWeight: 700 }}>
+                    Open SMS Queue Monitor →
+                  </Link>
+                </div>
+              )}
             </div>
           )}
 

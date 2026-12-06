@@ -108,6 +108,12 @@ export async function POST(
       errors: Object.fromEntries(
         bulkResult.errors
       ),
+      batchId: bulkResult.batchId,
+      enqueued: bulkResult.enqueued,
+      processedNow: bulkResult.processedNow,
+      remaining: bulkResult.remaining,
+      totalSegments: bulkResult.totalSegments,
+      queueTableMissing: bulkResult.queueTableMissing,
     });
   } catch (error) {
     console.error(

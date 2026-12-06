@@ -17,6 +17,10 @@ import {
   interpolateTemplateVariables,
   getCanonicalFraternalSalutation,
 } from '@/lib/utils/ksji-logic';
+import {
+  enqueueSmsBatch,
+  EnqueueSmsJobInput,
+} from '@/services/smsQueueService';
 
 // Communication template types and renderers
 export type CommunicationType = 'email' | 'sms';
@@ -335,7 +339,7 @@ export async function getAllCommunications(filters?: {
   return data || [];
 }
 
-// Send bulk communications with 30-second queue pacing (2 SMS/minute) for cellular modem & multipart safety
+// Send bulk communications: SMS routes through async sms_dispatch_queue (30s interval); email sends cleanly
 export async function sendBulkCommunications(payload: {
   memberIds: string[];
   type: CommunicationType;
@@ -346,41 +350,163 @@ export async function sendBulkCommunications(payload: {
   smsBody?: string;
   variables?: Record<string, TemplateVariables>;
   rateLimitPerMinute?: number;
+  batchLabel?: string;
 }): Promise<{
   sent: number;
   failed: number;
   errors: Map<string, string>;
   rateLimitPerMinute?: number;
+  batchId?: string;
+  enqueued?: number;
+  processedNow?: number;
+  remaining?: number;
+  totalSegments?: number;
+  queueTableMissing?: boolean;
 }> {
   let sent = 0;
   let failed = 0;
   const errors = new Map<string, string>();
 
-  // Pre-fetch all target members in a single query to eliminate N+1 queries
+  if (!payload.memberIds || payload.memberIds.length === 0) {
+    return { sent: 0, failed: 0, errors };
+  }
+
+  // Pre-fetch all target members in a single query and enforce archival exclusion rules
   const supabase = await createClient();
   const { data: memberRows } = await supabase
     .from('members')
-    .select('id, title, first_name, other_names, surname, email, phone, mobile')
+    .select('id, title, first_name, other_names, surname, email, phone, mobile, status, is_deceased')
     .in('id', payload.memberIds);
-  const memberMap = new Map((memberRows || []).map((m: any) => [m.id, m]));
+
+  const safeMembers = (memberRows || []).filter((m: any) => {
+    if (isSystemMember(m)) return false;
+    const s = String(m.status || '').trim().toLowerCase();
+    return !m.is_deceased && !['deceased', 'dismissed', 'transfer-out', 'transferred', 'system'].includes(s);
+  });
+  const memberMap = new Map(safeMembers.map((m: any) => [m.id, m]));
 
   const isSms = payload.type === 'sms';
-  // Default to 2 SMS/minute (30-second interval) to allow multipart SMS segments to fully clear the cellular radio
   const rateLimit = payload.rateLimitPerMinute || (isSms ? 2 : 10);
   const pacingSeconds = isSms ? 30 : Math.max(1, Math.floor(60 / rateLimit));
-  const baseTime = Date.now();
 
+  // ASYNC SMS QUEUE PATH: Prevents Vercel Hobbyist serverless timeouts by inserting into sms_dispatch_queue
+  if (isSms) {
+    const queueJobs: EnqueueSmsJobInput[] = [];
+
+    for (const memberId of payload.memberIds) {
+      const member = memberMap.get(memberId);
+      if (!member) continue;
+
+      const phone = member.phone || member.mobile || '';
+      if (!phone.trim()) continue;
+
+      const salutationName = getCanonicalFraternalSalutation(member);
+      const cleanMemberName =
+        [member.first_name, member.other_names, member.surname].filter(Boolean).join(' ') ||
+        member.surname ||
+        'Brother';
+      const fullMemberName =
+        [member.title, member.first_name, member.other_names, member.surname].filter(Boolean).join(' ') ||
+        cleanMemberName;
+
+      const mergedVariables: TemplateVariables = {
+        memberName: salutationName,
+        salutation: salutationName,
+        cleanName: cleanMemberName,
+        fullName: fullMemberName,
+        firstName: member.first_name || cleanMemberName,
+        surname: member.surname || '',
+        title: member.title || 'Bro.',
+        ...(payload.variables?.[memberId] || {}),
+      };
+
+      let resolvedBody = payload.smsBody || '';
+      if (payload.templateId && !resolvedBody) {
+        resolvedBody = renderTemplate(payload.templateId, mergedVariables).text;
+      }
+      if (!resolvedBody && payload.textContent) {
+        resolvedBody = payload.textContent;
+      }
+      resolvedBody = interpolateTemplateVariables(resolvedBody, mergedVariables);
+
+      if (resolvedBody.trim()) {
+        queueJobs.push({
+          memberId,
+          recipientName: fullMemberName,
+          phoneNumber: phone,
+          messageBody: resolvedBody,
+          templateId: payload.templateId || 'general',
+        });
+      }
+    }
+
+    const enqueueRes = await enqueueSmsBatch({
+      jobs: queueJobs,
+      batchLabel: payload.batchLabel || payload.subject || `SMS Broadcast (${payload.templateId || 'general'})`,
+      pacingSeconds,
+      processInitialChunk: true,
+      initialChunkSize: 5,
+    });
+
+    if (!enqueueRes.queueTableMissing) {
+      return {
+        sent: enqueueRes.enqueued,
+        failed: enqueueRes.failedNow,
+        errors,
+        rateLimitPerMinute: rateLimit,
+        batchId: enqueueRes.batchId,
+        enqueued: enqueueRes.enqueued,
+        processedNow: enqueueRes.processedNow,
+        remaining: enqueueRes.remaining,
+        totalSegments: enqueueRes.totalSegments,
+        queueTableMissing: false,
+      };
+    }
+
+    // Graceful fallback if sql migration has not been executed yet: cap immediate loop at 8 so it never times out
+    const baseTime = Date.now();
+    const cappedIds = payload.memberIds.filter((id) => memberMap.has(id)).slice(0, 8);
+    for (let i = 0; i < cappedIds.length; i++) {
+      const memberId = cappedIds[i];
+      const sendAt = i > 0 ? new Date(baseTime + i * pacingSeconds * 1000) : undefined;
+      const result = await sendCommunication({
+        memberId,
+        member: memberMap.get(memberId),
+        type: 'sms',
+        templateId: payload.templateId,
+        variables: payload.variables?.[memberId] || { memberName: '' },
+        subject: payload.subject,
+        htmlContent: payload.htmlContent,
+        textContent: payload.textContent,
+        smsBody: payload.smsBody,
+        sendAt,
+      });
+      if (result.success) sent++;
+      else {
+        failed++;
+        errors.set(memberId, result.error || 'Unknown error');
+      }
+    }
+
+    return {
+      sent,
+      failed,
+      errors,
+      rateLimitPerMinute: rateLimit,
+      remaining: Math.max(0, queueJobs.length - cappedIds.length),
+      queueTableMissing: true,
+    };
+  }
+
+  // EMAIL PATH (Resend supports fast batch API calls)
   for (let i = 0; i < payload.memberIds.length; i++) {
     const memberId = payload.memberIds[i];
-
-    // For SMS, stagger scheduled delivery time across the queue with a 30-second safety window
-    const sendAt = isSms && i > 0
-      ? new Date(baseTime + i * pacingSeconds * 1000)
-      : undefined;
+    const member = memberMap.get(memberId);
+    if (!member) continue;
 
     const result = await sendCommunication({
       memberId,
-      member: memberMap.get(memberId),
+      member,
       type: payload.type,
       templateId: payload.templateId,
       variables: payload.variables?.[memberId] || { memberName: '' },
@@ -388,7 +514,6 @@ export async function sendBulkCommunications(payload: {
       htmlContent: payload.htmlContent,
       textContent: payload.textContent,
       smsBody: payload.smsBody,
-      sendAt,
     });
 
     if (result.success) {
@@ -425,7 +550,15 @@ export async function broadcastMeetingNotice({
   meetingTime?: string;
   uniform?: string;
   specialNote?: string;
-}): Promise<{ success: boolean; totalQueued: number; message: string }> {
+}): Promise<{
+  success: boolean;
+  totalQueued: number;
+  batchId?: string;
+  processedNow?: number;
+  remaining?: number;
+  queueTableMissing?: boolean;
+  message: string;
+}> {
   const admin = await createAdminClient();
 
   // 1. Fetch meeting
@@ -493,6 +626,10 @@ export async function broadcastMeetingNotice({
   });
 
   let totalQueued = 0;
+  let smsBatchId: string | undefined;
+  let smsProcessedNow = 0;
+  let smsRemaining = 0;
+  let queueTableMissing = false;
 
   // Filter by channel eligibility
   const emailEligibleIds = targetMembers.filter(m => Boolean(m.email && m.email.trim())).map(m => m.id);
@@ -509,22 +646,34 @@ export async function broadcastMeetingNotice({
     totalQueued += emailEligibleIds.length;
   }
 
-  // Dispatch SMS with 30-second rate limiting (2 SMS/min)
+  // Dispatch SMS with 30-second rate limiting (2 SMS/min) via Async Queue
   if ((channel === 'sms' || channel === 'both') && smsEligibleIds.length > 0) {
-    await sendBulkCommunications({
+    const smsRes = await sendBulkCommunications({
       memberIds: smsEligibleIds,
       type: 'sms',
       templateId: 'meeting_notice',
       variables: variablesMap,
       rateLimitPerMinute: 2, // 1 message every 30 seconds
+      batchLabel: `Meeting Notice: ${meeting.title}`,
     });
-    totalQueued += smsEligibleIds.length;
+    totalQueued += smsRes.sent;
+    smsBatchId = smsRes.batchId;
+    smsProcessedNow = smsRes.processedNow || 0;
+    smsRemaining = smsRes.remaining || 0;
+    queueTableMissing = Boolean(smsRes.queueTableMissing);
   }
 
   return {
     success: true,
     totalQueued,
-    message: `Broadcast initiated for ${targetMembers.length} active brothers (${channel.toUpperCase()}).`,
+    batchId: smsBatchId,
+    processedNow: smsProcessedNow,
+    remaining: smsRemaining,
+    queueTableMissing,
+    message:
+      smsRemaining > 0
+        ? `Notice queued for ${targetMembers.length} active brothers. ${smsProcessedNow} SMS pushed immediately; ${smsRemaining} remaining in background queue.`
+        : `Broadcast initiated for ${targetMembers.length} active brothers (${channel.toUpperCase()}).`,
   };
 }
 
@@ -538,7 +687,15 @@ export async function broadcastFinancialStatements({
 }: {
   channel: 'sms' | 'email' | 'both';
   target?: 'outstanding_only' | 'all_active';
-}): Promise<{ success: boolean; totalQueued: number; message: string }> {
+}): Promise<{
+  success: boolean;
+  totalQueued: number;
+  batchId?: string;
+  processedNow?: number;
+  remaining?: number;
+  queueTableMissing?: boolean;
+  message: string;
+}> {
   // Fetch summaries
   const summaries = await getAllMemberSummaries();
 
@@ -573,6 +730,10 @@ export async function broadcastFinancialStatements({
   });
 
   let totalQueued = 0;
+  let smsBatchId: string | undefined;
+  let smsProcessedNow = 0;
+  let smsRemaining = 0;
+  let queueTableMissing = false;
 
   // Dispatch Email
   if (channel === 'email' || channel === 'both') {
@@ -585,22 +746,34 @@ export async function broadcastFinancialStatements({
     totalQueued += memberIds.length;
   }
 
-  // Dispatch SMS with 2 messages/minute rate limiting (30-second interval for multipart safety)
+  // Dispatch SMS with 2 messages/minute rate limiting (30-second interval for multipart safety) via Async Queue
   if (channel === 'sms' || channel === 'both') {
-    await sendBulkCommunications({
+    const smsRes = await sendBulkCommunications({
       memberIds,
       type: 'sms',
       templateId: 'financial_statement',
       variables: variablesMap,
       rateLimitPerMinute: 2, // 1 message every 30 seconds
+      batchLabel: `Financial Statements (${target === 'outstanding_only' ? 'Outstanding Balances' : 'All Active'})`,
     });
-    totalQueued += memberIds.length;
+    totalQueued += smsRes.sent;
+    smsBatchId = smsRes.batchId;
+    smsProcessedNow = smsRes.processedNow || 0;
+    smsRemaining = smsRes.remaining || 0;
+    queueTableMissing = Boolean(smsRes.queueTableMissing);
   }
 
   return {
     success: true,
     totalQueued,
-    message: `Dispatched statements to ${targetSummaries.length} brothers (${channel.toUpperCase()}) queued at 2 SMS/min (30s interval).`,
+    batchId: smsBatchId,
+    processedNow: smsProcessedNow,
+    remaining: smsRemaining,
+    queueTableMissing,
+    message:
+      smsRemaining > 0
+        ? `Statements queued for ${targetSummaries.length} brothers. ${smsProcessedNow} SMS pushed immediately; ${smsRemaining} remaining in async queue.`
+        : `Dispatched statements to ${targetSummaries.length} brothers (${channel.toUpperCase()}) queued at 2 SMS/min (30s interval).`,
   };
 }
 

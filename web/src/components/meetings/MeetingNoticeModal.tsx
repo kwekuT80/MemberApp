@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { broadcastMeetingNotice } from '@/services/communicationService';
 import { formatDisplayDate, formatDisplayTime } from '@/lib/utils/ksji-logic';
+import SmsSegmentCalculator from '@/components/communications/SmsSegmentCalculator';
 
 interface MeetingNoticeModalProps {
   isOpen: boolean;
@@ -27,7 +29,13 @@ export default function MeetingNoticeModal({
   const [uniform, setUniform] = useState('Meeting Uniform');
   const [specialNote, setSpecialNote] = useState('Brothers are kindly requested to be punctual.');
   const [sending, setSending] = useState(false);
-  const [result, setResult] = useState<{ success: boolean; message: string; totalQueued?: number } | null>(null);
+  const [drainStatus, setDrainStatus] = useState<string | null>(null);
+  const [result, setResult] = useState<{
+    success: boolean;
+    message: string;
+    totalQueued?: number;
+    queueTableMissing?: boolean;
+  } | null>(null);
 
   useEffect(() => {
     if (meeting?.date) {
@@ -50,11 +58,13 @@ export default function MeetingNoticeModal({
 
   const recipientCount = target === 'all_active' ? activeCount : unconfirmedCount;
   const estimatedSmsMinutes = Math.ceil(recipientCount * 0.5); // 30 seconds per message (2 SMS/min)
+  const sampleSmsText = `KSJI Notice: Dear Bro. Nii Armah Tagoe, you are invited to ${meeting.title} on ${formatDisplayDate(meeting.date)}${time ? ` at ${time}` : ''} at ${meeting.location_name || 'Commandery Hall'}.${uniform ? ` Uniform: ${uniform}.` : ''}${specialNote ? ` Note: ${specialNote}` : ''}\nFraternally, KSJI 500.`;
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     setSending(true);
     setResult(null);
+    setDrainStatus(null);
 
     try {
       const res = await broadcastMeetingNotice({
@@ -70,7 +80,29 @@ export default function MeetingNoticeModal({
         success: res.success,
         message: res.message,
         totalQueued: res.totalQueued,
+        queueTableMissing: res.queueTableMissing,
       });
+
+      if (!res.queueTableMissing && res.batchId && (res.remaining || 0) > 0) {
+        let rem = res.remaining || 0;
+        let round = 0;
+        let pushed = res.processedNow || 0;
+        while (rem > 0 && round < 30) {
+          round++;
+          setDrainStatus(`Pushing background SMS queue (${pushed} pushed, ${rem} remaining)...`);
+          const procRes = await fetch('/api/communications/queue/process', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ batchId: res.batchId, batchSize: 8 }),
+          });
+          const procJson = await procRes.json();
+          if (!procJson.success) break;
+          pushed += procJson.dispatched || 0;
+          rem = procJson.remaining || 0;
+          if ((procJson.processed || 0) === 0) break;
+        }
+        setDrainStatus(rem === 0 ? `✓ All queued SMS pushed to cellular gateway.` : `${rem} remaining in queue.`);
+      }
     } catch (err: any) {
       setResult({
         success: false,
@@ -361,30 +393,13 @@ export default function MeetingNoticeModal({
             />
           </div>
 
-          {/* Queue Pacing & Rate Limit Badge */}
+          {/* Live SMS Segment & Cost Estimator */}
           {(channel === 'sms' || channel === 'both') && (
-            <div
-              style={{
-                padding: 12,
-                borderRadius: 8,
-                background: '#eff6ff',
-                border: '1px solid #bfdbfe',
-                display: 'flex',
-                gap: 10,
-                alignItems: 'flex-start',
-              }}
-            >
-              <span style={{ fontSize: 18 }}>⏱️</span>
-              <div style={{ fontSize: 12, color: '#1e40af', lineHeight: 1.4 }}>
-                <strong>Queue Rate Limiter Active:</strong> Outbound SMS messages are queued safely at{' '}
-                <strong>2 messages per minute</strong> (1 message every 30 seconds for multipart safety) via SIM 1 (+233246258166).{' '}
-                {recipientCount > 0 && (
-                  <span>
-                    Estimated dispatch duration: ~{estimatedSmsMinutes} {estimatedSmsMinutes === 1 ? 'minute' : 'minutes'} for {recipientCount} brothers.
-                  </span>
-                )}
-              </div>
-            </div>
+            <SmsSegmentCalculator
+              text={sampleSmsText}
+              recipientCount={recipientCount}
+              compact={true}
+            />
           )}
 
           {/* Live Preview Snippet */}
@@ -419,9 +434,21 @@ export default function MeetingNoticeModal({
                 color: result.success ? '#166534' : '#991b1b',
                 fontSize: 13,
                 fontWeight: 600,
+                display: 'grid',
+                gap: 6,
               }}
             >
-              {result.success ? '✅ ' : '❌ '} {result.message}
+              <div>{result.success ? '✅ ' : '❌ '} {result.message}</div>
+              {drainStatus && (
+                <div style={{ fontSize: 12, color: '#0369a1' }}>⏱️ {drainStatus}</div>
+              )}
+              {result.success && (
+                <div>
+                  <Link href="/registrar/communications/queue" style={{ fontSize: 12, color: '#1d4ed8', fontWeight: 700 }}>
+                    Open SMS Queue Monitor →
+                  </Link>
+                </div>
+              )}
             </div>
           )}
 

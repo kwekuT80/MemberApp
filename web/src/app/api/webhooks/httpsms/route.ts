@@ -48,6 +48,22 @@ export async function POST(req: NextRequest) {
         })
         .eq('provider_message_id', msgData.id);
 
+      // Sync delivery failures/status back into async queue table if present
+      if (mappedStatus === 'failed') {
+        try {
+          await admin
+            .from('sms_dispatch_queue')
+            .update({
+              status: 'failed',
+              last_error: msgData.error || msgData.failure_reason || `Gateway event: ${eventType}`,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('provider_message_id', msgData.id);
+        } catch {
+          // Ignore if queue table not initialized yet
+        }
+      }
+
       return NextResponse.json({ success: true, event: eventType, status: mappedStatus });
     }
 

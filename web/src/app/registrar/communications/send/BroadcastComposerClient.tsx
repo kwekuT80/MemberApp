@@ -4,6 +4,8 @@ import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { KSJI_COMMANDERY_COMMITTEES, CommitteeDefinition } from '@/lib/constants/committees';
 import { getCanonicalFraternalSalutation } from '@/lib/utils/ksji-logic';
+import { analyzeSmsText } from '@/lib/utils/smsCalculator';
+import SmsSegmentCalculator from '@/components/communications/SmsSegmentCalculator';
 import { EnrichedBroadcastMember } from './page';
 
 interface Props {
@@ -34,10 +36,14 @@ export default function BroadcastComposerClient({ members }: Props) {
 
   // Dispatch & feedback states
   const [sending, setSending] = useState(false);
+  const [queueDrainNote, setQueueDrainNote] = useState<string | null>(null);
   const [dispatchResult, setDispatchResult] = useState<{
     success: boolean;
     sent?: number;
     failed?: number;
+    batchId?: string;
+    remaining?: number;
+    queueTableMissing?: boolean;
     message?: string;
   } | null>(null);
 
@@ -114,8 +120,9 @@ export default function BroadcastComposerClient({ members }: Props) {
   const smsEligibleCount = useMemo(() => targetMembers.filter((m) => Boolean(m.phone)).length, [targetMembers]);
 
   // SMS length calculation & 30-second pacing estimate (2 SMS/minute for multipart carrier safety)
-  const smsLength = smsBody.length;
-  const smsSegments = Math.ceil(smsLength / 160) || 1;
+  const smsAnalysis = useMemo(() => analyzeSmsText(smsBody), [smsBody]);
+  const smsLength = smsAnalysis.charCount;
+  const smsSegments = Math.max(1, smsAnalysis.segments);
   const estimatedSmsMinutes = Math.ceil(smsEligibleCount * 0.5);
 
   // Toggle custom recipient selection
@@ -240,6 +247,11 @@ export default function BroadcastComposerClient({ members }: Props) {
       }
 
       // Send SMS if requested and eligible members exist
+      let smsBatchId: string | undefined;
+      let smsRemaining = 0;
+      let smsProcessedNow = 0;
+      let queueTableMissing = false;
+
       if (wantsSms && eligibleSmsMembers.length > 0) {
         const smsResponse = await fetch('/api/communications/send', {
           method: 'POST',
@@ -257,6 +269,10 @@ export default function BroadcastComposerClient({ members }: Props) {
           smsSent = smsRes.sent || 0;
           totalSent += smsSent;
           totalFailed += smsRes.failed || 0;
+          smsBatchId = smsRes.batchId;
+          smsRemaining = smsRes.remaining || 0;
+          smsProcessedNow = smsRes.processedNow || 0;
+          queueTableMissing = Boolean(smsRes.queueTableMissing);
         }
       }
 
@@ -275,8 +291,35 @@ export default function BroadcastComposerClient({ members }: Props) {
         success: true,
         sent: totalSent,
         failed: totalFailed,
-        message: `Broadcast dispatch completed! ${summaryParts.join(' | ')}.`,
+        batchId: smsBatchId,
+        remaining: smsRemaining,
+        queueTableMissing,
+        message: queueTableMissing
+          ? `Notice: sms_dispatch_queue table is not initialized in Supabase yet, so only the first ${smsSent} SMS were processed safely. Open Queue Monitor to run setup SQL.`
+          : `Broadcast queued cleanly! ${summaryParts.join(' | ')}.${smsRemaining > 0 ? ` Pushing remaining ${smsRemaining} queued SMS to gateway in background chunks...` : ''}`,
       });
+
+      // Automatically drain remaining queued SMS chunks client-side without ever hitting serverless timeout
+      if (!queueTableMissing && smsBatchId && smsRemaining > 0) {
+        let pushedTotal = smsProcessedNow;
+        let rem = smsRemaining;
+        let rounds = 0;
+        while (rem > 0 && rounds < 30) {
+          rounds++;
+          setQueueDrainNote(`Queue Worker: Pushing batch ${rounds} to HttpSMS (${pushedTotal}/${smsSent} pushed, ${rem} remaining)...`);
+          const procRes = await fetch('/api/communications/queue/process', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ batchId: smsBatchId, batchSize: 8 }),
+          });
+          const procJson = await procRes.json();
+          if (!procJson.success) break;
+          pushedTotal += procJson.dispatched || 0;
+          rem = procJson.remaining || 0;
+          if ((procJson.processed || 0) === 0) break;
+        }
+        setQueueDrainNote(rem === 0 ? `✓ All ${smsSent} queued SMS jobs pushed cleanly to cellular gateway.` : `${rem} jobs remain in queue.`);
+      }
     } catch (err: any) {
       setDispatchResult({
         success: false,
@@ -364,21 +407,42 @@ export default function BroadcastComposerClient({ members }: Props) {
             <div style={{ fontSize: 13, color: dispatchResult.success ? '#15803d' : '#b91c1c', marginTop: 4 }}>
               {dispatchResult.message}
             </div>
+            {queueDrainNote && (
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#0369a1', marginTop: 6 }}>
+                ⏱️ {queueDrainNote}
+              </div>
+            )}
           </div>
-          <Link
-            href="/registrar/communications/history"
-            style={{
-              padding: '8px 16px',
-              borderRadius: 8,
-              background: dispatchResult.success ? '#166534' : '#991b1b',
-              color: '#ffffff',
-              fontWeight: 700,
-              fontSize: 12,
-              textDecoration: 'none',
-            }}
-          >
-            View Live History →
-          </Link>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <Link
+              href="/registrar/communications/queue"
+              style={{
+                padding: '8px 14px',
+                borderRadius: 8,
+                background: '#d97706',
+                color: '#ffffff',
+                fontWeight: 700,
+                fontSize: 12,
+                textDecoration: 'none',
+              }}
+            >
+              ⏱️ Open Queue Monitor →
+            </Link>
+            <Link
+              href="/registrar/communications/history"
+              style={{
+                padding: '8px 16px',
+                borderRadius: 8,
+                background: dispatchResult.success ? '#166534' : '#991b1b',
+                color: '#ffffff',
+                fontWeight: 700,
+                fontSize: 12,
+                textDecoration: 'none',
+              }}
+            >
+              View Live History →
+            </Link>
+          </div>
         </div>
       )}
 
@@ -737,10 +801,10 @@ export default function BroadcastComposerClient({ members }: Props) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <span style={{ fontSize: 16 }}>💬</span>
-                    <strong style={{ fontSize: 13, color: '#92400e' }}>SMS Text Message (Paced at 2/min • 30s gap)</strong>
+                    <strong style={{ fontSize: 13, color: '#92400e' }}>SMS Text Message (Async Queue • 2/min • 30s gap)</strong>
                   </div>
-                  <span style={{ fontSize: 11, fontWeight: 700, color: smsLength > 160 ? '#b45309' : '#15803d' }}>
-                    {smsLength} chars • {smsSegments} segment{smsSegments === 1 ? '' : 's'}
+                  <span style={{ fontSize: 11, fontWeight: 700, color: smsAnalysis.encoding === 'UCS-2' || smsLength > 160 ? '#b45309' : '#15803d' }}>
+                    {smsAnalysis.encoding} • {smsLength} chars • {smsSegments} segment{smsSegments === 1 ? '' : 's'}
                   </span>
                 </div>
 
@@ -754,9 +818,15 @@ export default function BroadcastComposerClient({ members }: Props) {
                   />
                 </div>
 
+                <SmsSegmentCalculator
+                  text={smsBody}
+                  recipientCount={smsEligibleCount}
+                  onNormalizeText={(cleaned) => setSmsBody(cleaned)}
+                />
+
                 <div style={{ fontSize: 11, color: '#78350f', display: 'flex', alignItems: 'center', gap: 6 }}>
                   <span>⏱️</span>
-                  <span>Carrier Protection: Enqueued messages are automatically spaced at 30-second intervals (2 SMS/min) to accommodate multipart segments.</span>
+                  <span>Zero-Timeout Protection: SMS messages are saved to the asynchronous queue and pushed in safe chunks spaced 30 seconds apart.</span>
                 </div>
               </div>
             )}

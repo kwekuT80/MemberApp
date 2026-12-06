@@ -77,6 +77,7 @@ export default function RegistrarShell({
         { href: '/registrar/initiation-cohorts', label: '🏛️ Initiation Cohorts' },
         { href: '/registrar/meetings', label: '📅 Meetings & Attendance' },
         { href: '/registrar/communications', label: '📣 Broadcasts (SMS & Email)' },
+        { href: '/registrar/communications/queue', label: '⏱️ SMS Dispatch Queue' },
       ]
     },
     ...(treasuryWelfareItems.length > 0 ? [{

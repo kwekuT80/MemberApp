@@ -4,6 +4,7 @@ import React from 'react';
 import RegistrarShell from '@/components/layout/RegistrarShell';
 import { requireRegistrar } from '@/lib/auth/requireRegistrar';
 import { getAllCommunications, getHttpSmsGatewayStatus } from '@/services/communicationService';
+import { getSmsQueueOverview } from '@/services/smsQueueService';
 
 // Calculate summary statistics
 function calculateStats(communications: any[]) {
@@ -33,6 +34,7 @@ export default async function CommunicationsHubPage() {
   let stats = null;
   let recentCommunications: any[] = [];
   const gatewayStatus = await getHttpSmsGatewayStatus();
+  const queueOverview = await getSmsQueueOverview({ limit: 10 }).catch(() => null);
 
   try {
     recentCommunications = await getAllCommunications({ dateFrom: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0] });
@@ -66,7 +68,7 @@ export default async function CommunicationsHubPage() {
 
       {/* Stats Summary */}
       {stats && (
-        <div className="grid-cols-5" style={{ marginBottom: 32 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 16, marginBottom: 32 }}>
           <StatCard label="Total Sent" value={String(stats.total)} icon="📨" color="var(--navy)" />
           <StatCard label="Emails" value={String(stats.emailCount)} icon="📧" color="#1d4ed8" />
           <StatCard label="SMS" value={String(stats.smsCount)} icon="💬" color="#059669" />
@@ -105,6 +107,9 @@ export default async function CommunicationsHubPage() {
                   <span> • Last phone check-in: <strong>{gatewayStatus.ageMinutes ?? 0}m ago</strong></span>
                 )}
                 <span> • Queue Pacing: <strong>2 SMS/min (30s interval)</strong></span>
+                {queueOverview?.tableReady && (
+                  <span> • Async Queue Pending: <strong>{queueOverview.counts.pending}</strong></span>
+                )}
               </div>
             </div>
           </div>
@@ -116,8 +121,9 @@ export default async function CommunicationsHubPage() {
       </div>
 
       {/* Quick Actions */}
-      <div className="grid-cols-2" style={{ marginBottom: 32 }}>
-        <ActionCard href="/registrar/communications/send" icon="✉️" title="Send Communication" description="Compose and send a new email or SMS message to one or more members." buttonText="Start Message →" buttonBg="var(--navy)" textColor="var(--gold)" borderColor="var(--gold)" />
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 18, marginBottom: 32 }}>
+        <ActionCard href="/registrar/communications/send" icon="✉️" title="Send Communication" description="Compose and send a new email or SMS message with live segment & cost calculator." buttonText="Start Message →" buttonBg="var(--navy)" textColor="var(--gold)" borderColor="var(--gold)" />
+        <ActionCard href="/registrar/communications/queue" icon="⏱️" title="SMS Dispatch Queue" description={`Monitor async queued SMS batches, drain pending items cleanly, and retry failures (${queueOverview?.counts.pending || 0} pending).`} buttonText="Open Queue Monitor →" buttonBg="#d97706" textColor="white" borderColor="#d97706" />
         <ActionCard href="/registrar/communications/history" icon="📋" title="View Communication History" description="Browse all previously sent communications with delivery status and filtering." buttonText="View History →" buttonBg="#059669" textColor="white" borderColor="#059669" />
       </div>
 
