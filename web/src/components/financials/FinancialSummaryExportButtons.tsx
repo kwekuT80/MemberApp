@@ -141,13 +141,16 @@ export default function FinancialSummaryExportButtons({
             table { width: 100%; border-collapse: collapse; margin-top: 20px; }
             th { text-align: left; padding: 10px; border-bottom: 2px solid #10233f; font-size: 12px; text-transform: uppercase; background: #f1f5f9; }
             td { padding: 10px; border-bottom: 1px solid #eee; font-size: 12px; }
-            .footer { margin-top: 40px; text-align: center; font-size: 11px; color: #64748b; }
+            .attribution-block { margin-top: 32px; padding-top: 14px; border-top: 1px dashed #cbd5e1; display: flex; justify-content: space-between; align-items: center; }
+            .attr-office { font-size: 12px; font-weight: 800; color: #10233f; }
+            .attr-sub { font-size: 11px; color: #64748b; }
+            .footer { margin-top: 24px; text-align: center; font-size: 11px; color: #64748b; }
             @page { margin: 1.5cm; }
           </style>
         </head>
         <body onload="window.print(); window.onafterprint = function() { window.close(); }">
           <div class="report-header">
-            <h1>Knight St. John International</h1>
+            <h1>Knights of St. John International</h1>
             <p>Member Financial Summaries — Generated ${formatDisplayDate(new Date().toISOString())}</p>
           </div>
           
@@ -185,6 +188,14 @@ export default function FinancialSummaryExportButtons({
               ${rowsHtml}
             </tbody>
           </table>
+          <div class="attribution-block">
+            <div>
+              <div class="attr-office">Issued Electronically by the Financial Secretary</div>
+              <div class="attr-sub">St. Margaret-Mary Commandery #500</div>
+            </div>
+            <div class="attr-sub">Official Soft-Copy Financial Report • Valid without physical signature</div>
+          </div>
+
           <div class="footer">
             <p>Confidential — For Official KSJI Financial Registrar Use Only</p>
           </div>

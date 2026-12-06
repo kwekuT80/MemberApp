@@ -987,7 +987,7 @@ export default function CommanderyOfficersClient({
 
                                         {diedInOffice ? (
                                           <span style={{ fontSize: 10, fontWeight: 800, background: '#fef3c7', color: '#92400e', padding: '2px 8px', borderRadius: 4, border: '1px solid #fde68a' }}>
-                                            🕊️ In Memoriam • Passed in Office
+                                            🕊️ Memorial • Passed in Office
                                           </span>
                                         ) : isSuccessor ? (
                                           <span style={{ fontSize: 10, fontWeight: 800, background: '#dbeafe', color: '#1e40af', padding: '2px 8px', borderRadius: 4, border: '1px solid #bfdbfe' }}>
@@ -1219,7 +1219,7 @@ export default function CommanderyOfficersClient({
                                       border: '1px solid #fde68a',
                                     }}
                                   >
-                                    🕊️ In Memoriam • Passed in Office
+                                    🕊️ Memorial • Passed in Office
                                   </span>
                                 )}
 

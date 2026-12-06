@@ -1441,7 +1441,7 @@ export function buildServiceNarrative(params: {
       );
     } else {
       sentences.push(
-        'Now resting in eternity, his life of service and piety is permanently enshrined on the Commandery #500 Roll of Honour. Requiescat in pace.'
+        'Now resting in eternity, his life of service and piety is permanently enshrined on the Commandery #500 Roll of Honour. May he rest in peace.'
       );
     }
   }

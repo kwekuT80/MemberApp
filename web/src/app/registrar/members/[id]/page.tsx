@@ -81,7 +81,7 @@ export default async function RegistrarMemberDetailPage({ params }: { params: Pr
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 14 }}>
                   <div>
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 800, color: '#854d0e', textTransform: 'uppercase', letterSpacing: '0.8px' }}>
-                      <span style={{ fontSize: 16 }}>🕊️</span> IN MEMORIAM • ROLL OF HONOR
+                      <span style={{ fontSize: 16 }}>🕊️</span> ROLL OF HONOR • MEMORIAL RECORD
                     </div>
                     <h3 style={{
                       margin: '6px 0 0',
