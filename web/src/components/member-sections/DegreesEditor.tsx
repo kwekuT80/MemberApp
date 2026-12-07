@@ -226,7 +226,7 @@ export default function DegreesEditor({ memberId, initialDegrees, degreeTypes, m
               {memberDisplayName ? `${memberDisplayName}’s Exemplifications` : 'Exemplification Records'}
             </h1>
             <p style={{ margin: '6px 0 0', fontSize: 14, color: '#94a3b8', maxWidth: 620, lineHeight: 1.5 }}>
-              Official record of ceremonial Knighthood degrees conferred within the Order of the Knights of St. John International.
+              Official record of Knighthood exemplifications conferred within the Order of the Knights of St. John International.
             </p>
           </div>
 
@@ -274,7 +274,7 @@ export default function DegreesEditor({ memberId, initialDegrees, degreeTypes, m
                 }}
               >
                 <span>+</span>
-                <span>Add Conferred Degree</span>
+                <span>Add Exemplification</span>
               </button>
             )}
           </div>
@@ -371,7 +371,7 @@ export default function DegreesEditor({ memberId, initialDegrees, degreeTypes, m
               <div style={{ fontSize: 36, marginBottom: 10 }}>📜</div>
               <h3 style={{ margin: '0 0 6px', color: 'var(--navy)', fontWeight: 800 }}>No Exemplification Records Conferred Yet</h3>
               <p style={{ margin: '0 auto 16px', maxWidth: 420, fontSize: 13 }}>
-                Click below to add a ceremonial degree conferral record (1st Degree, 2nd & 3rd, 4th Degree Chevalier, or 5th Degree Noble).
+                Click below to add a ceremonial exemplification record (1st Degree, 2nd & 3rd, 4th Degree Chevalier, or 5th Degree Noble).
               </p>
               <button
                 type="button"
@@ -453,7 +453,7 @@ export default function DegreesEditor({ memberId, initialDegrees, degreeTypes, m
                           border: '1px solid #e2e8f0',
                         }}
                       >
-                        ⏳ {seniorityYears === 0 ? 'Conferred This Year' : `${seniorityYears} Year${seniorityYears === 1 ? '' : 's'} in Degree`}
+                        ⏳ {seniorityYears === 0 ? 'Conferred This Year' : `${seniorityYears} Year${seniorityYears === 1 ? '' : 's'} Since Exemplification`}
                       </span>
                     )}
                   </div>
@@ -500,7 +500,7 @@ export default function DegreesEditor({ memberId, initialDegrees, degreeTypes, m
                 ✏️ Editing Exemplification Records
               </h3>
               <p style={{ margin: 0, fontSize: 12, color: '#64748b' }}>
-                Update dates, temples, and conferred Knighthood degrees. Changes take effect upon clicking Save.
+                Update dates, temples, and conferred Knighthood exemplifications. Changes take effect upon clicking Save.
               </p>
             </div>
             <button
@@ -517,7 +517,7 @@ export default function DegreesEditor({ memberId, initialDegrees, degreeTypes, m
                 cursor: 'pointer',
               }}
             >
-              + Add Another Degree
+              + Add Another Exemplification
             </button>
           </div>
 
@@ -539,7 +539,7 @@ export default function DegreesEditor({ memberId, initialDegrees, degreeTypes, m
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span style={{ fontSize: 20 }}>{meta.icon}</span>
-                    <strong style={{ fontSize: 15, color: 'var(--navy)' }}>Record #{index + 1}: {degree.degree_type || 'Unspecified Degree'}</strong>
+                    <strong style={{ fontSize: 15, color: 'var(--navy)' }}>Record #{index + 1}: {degree.degree_type || 'Unspecified Exemplification'}</strong>
                   </div>
                   <button
                     type="button"
@@ -563,7 +563,7 @@ export default function DegreesEditor({ memberId, initialDegrees, degreeTypes, m
                   {/* Degree Type Select */}
                   <div>
                     <label style={{ display: 'block', fontSize: 12, fontWeight: 800, color: 'var(--navy)', marginBottom: 6 }}>
-                      Degree Type Conferred:
+                      Exemplification Level:
                     </label>
                     <select
                       value={degree.degree_type || ''}
@@ -578,7 +578,7 @@ export default function DegreesEditor({ memberId, initialDegrees, degreeTypes, m
                         background: '#ffffff',
                       }}
                     >
-                      <option value="">Select Degree…</option>
+                      <option value="">Select Exemplification…</option>
                       {['1st Degree', '2nd & 3rd Degree', '4th Degree', '5th Degree'].map((t) => (
                         <option key={t} value={t}>
                           {t} {t === '4th Degree' ? '(Chevalier)' : t === '5th Degree' ? '(Noble Brother)' : ''}

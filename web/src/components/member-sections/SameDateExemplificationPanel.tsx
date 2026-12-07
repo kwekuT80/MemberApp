@@ -40,7 +40,7 @@ export default function SameDateExemplificationPanel({
           Fraternal Memory Jogger • Historical Record Cross-Reference
         </div>
         <h3 style={{ margin: '4px 0 6px', fontSize: 17, fontWeight: 900, color: 'var(--navy)' }}>
-          🤝 Brothers Exemplified on the Same Degree &amp; Date
+          🤝 Brothers Sharing the Same Exemplification &amp; Date
         </h3>
         <p style={{ margin: 0, fontSize: 12.5, color: '#475569', lineHeight: 1.5 }}>
           Note: Sharing an exemplification date does not automatically guarantee everyone attended the same ceremony or venue, but recorded locations below can help verify incomplete historical records.
@@ -58,7 +58,7 @@ export default function SameDateExemplificationPanel({
             color: '#64748b',
           }}
         >
-          No other brothers on file currently share an identical recorded degree &amp; date with these entries.
+          No other brothers on file currently share an identical recorded exemplification &amp; date with these entries.
         </div>
       ) : (
         <div style={{ display: 'grid', gap: 14 }}>

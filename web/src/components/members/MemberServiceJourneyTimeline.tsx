@@ -135,7 +135,7 @@ export default function MemberServiceJourneyTimeline({
       let color = '#334155';
       let bgColor = '#f8fafc';
       let borderColor = '#e2e8f0';
-      let badge = 'Degree Exemplification';
+      let badge = 'Exemplification';
       let subtitle = d.degree_place || 'Commandery Temple';
       let description = `Conferred with the solemn rites of the ${d.degree_type}.`;
 
@@ -162,7 +162,7 @@ export default function MemberServiceJourneyTimeline({
         category: 'degree',
         dateStr: dDate,
         formattedDate: d.degree_date ? formatDisplayDate(d.degree_date) : 'Date Unknown',
-        title: d.degree_type || 'Degree Exemplification',
+        title: d.degree_type || 'Exemplification',
         subtitle,
         description,
         badge,
@@ -521,7 +521,7 @@ export default function MemberServiceJourneyTimeline({
             color: filter === 'degree' ? '#ffffff' : '#64748b'
           }}
         >
-          Degrees & Exemplifications ({totalDegrees})
+          Exemplifications ({totalDegrees})
         </button>
 
         <button

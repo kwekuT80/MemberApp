@@ -38,7 +38,7 @@ export default async function MeExemplificationPage() {
   return (
     <MemberShell
       title='Exemplification'
-      subtitle='Solemn fraternal exemplifications and Knighthood degrees (1st to 5th Degree).'
+      subtitle='Solemn fraternal exemplifications in the Order (1st to 5th Degree).'
     >
       <div style={{ display: 'grid', gap: 18 }}>
         <Link href='/me' style={{ textDecoration: 'none', color: '#10233f', fontWeight: 700 }}>

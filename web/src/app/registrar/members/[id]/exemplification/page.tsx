@@ -34,7 +34,7 @@ export default async function RegistrarMemberExemplificationPage({
   return (
     <RegistrarShell
       title='Exemplification'
-      subtitle='Manage Knighthood exemplification and degree records for the selected brother.'
+      subtitle='Manage Knighthood exemplification records for the selected brother.'
     >
       <div style={{ display: 'grid', gap: 18 }}>
         <Link

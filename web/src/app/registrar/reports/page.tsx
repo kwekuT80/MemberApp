@@ -551,7 +551,7 @@ export default function ReportsPage() {
         }} className="no-print">
           {[
             { id: 'birthdays', label: '🎂 Birth Month Tally & Celebrations', badge: `${birthdayTallies.totalRecorded} active` },
-            { id: 'degrees', label: '🎖️ Degree Exemplification', badge: `${degreeReportsData.el_2nd_3rd.length + degreeReportsData.el_4th.length + degreeReportsData.el_5th.length} eligible` },
+            { id: 'degrees', label: '🎖️ Exemplification Eligibility', badge: `${degreeReportsData.el_2nd_3rd.length + degreeReportsData.el_4th.length + degreeReportsData.el_5th.length} eligible` },
             { id: 'rosters', label: '📋 Official Rolls & Registers', badge: `${activeMembers.length} active` },
             { id: 'custom', label: '🔍 Smart Query Studio', badge: 'Dynamic' }
           ].map(tab => {
@@ -847,13 +847,13 @@ export default function ReportsPage() {
                 </div>
 
                 <div>
-                  <label className="label">Holds Degree</label>
+                  <label className="label">Exemplification Level</label>
                   <select
                     className="input select"
                     value={customDegree}
                     onChange={e => setCustomDegree(e.target.value)}
                   >
-                    <option value="all">Any Degree Level</option>
+                    <option value="all">Any Exemplification</option>
                     <option value="1st">1st Degree</option>
                     <option value="2nd">2nd Degree</option>
                     <option value="3rd">3rd Degree</option>

@@ -139,7 +139,7 @@ export default async function JubileeAndEligibilityWidget() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 14 }}>
             <div>
               <div style={{ fontSize: 11, fontWeight: 800, color: '#1e3a8a', textTransform: 'uppercase', letterSpacing: 0.8 }}>
-                Degree Advancement &amp; BOT Nominations
+                Exemplification Advancement &amp; BOT Nominations
               </div>
               <h3 style={{ margin: '2px 0 0', color: 'var(--navy)', fontWeight: 900, fontSize: 17 }}>
                 ⚔️ Exemplification Due Tracker
@@ -255,7 +255,7 @@ export default async function JubileeAndEligibilityWidget() {
             href="/registrar/governance/milestones?tab=same_date"
             style={{ fontSize: 11.5, color: '#1e3a8a', fontWeight: 700, textDecoration: 'none' }}
           >
-            🤝 Same-Date Degree Groups →
+            🤝 Same-Date Exemplification Groups →
           </Link>
           <Link
             href="/registrar/governance/milestones?tab=exemplifications"

@@ -435,7 +435,7 @@ export default function MilestonesClient({ data }: Props) {
               color: activeTab === 'same_date' ? '#ffffff' : '#334155',
             }}
           >
-            📅 Same-Date Degree Groups ({sameDateGroups.filter((g) => g.companions.length >= 2).length})
+            📅 Same-Date Exemplification Groups ({sameDateGroups.filter((g) => g.companions.length >= 2).length})
           </button>
         </div>
       </div>
@@ -573,7 +573,7 @@ export default function MilestonesClient({ data }: Props) {
                       />
                     </th>
                     <th>Brother</th>
-                    <th>Current Degree</th>
+                    <th>Current Exemplification</th>
                     <th>Due For</th>
                     <th>Service &amp; Criteria</th>
                     <th>Readiness</th>
@@ -766,7 +766,7 @@ export default function MilestonesClient({ data }: Props) {
                       />
                     </th>
                     <th>Brother</th>
-                    <th>Current Degree</th>
+                    <th>Current Exemplification</th>
                     <th>Initiated</th>
                     <th>Jubilee Milestone</th>
                     <th>Anniversary Date</th>
@@ -859,7 +859,7 @@ export default function MilestonesClient({ data }: Props) {
           >
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               {[
-                { id: 'all', label: 'All Degrees' },
+                { id: 'all', label: 'All Exemplifications' },
                 { id: '1st_degree', label: '1st Degree' },
                 { id: '2nd_3rd_degree', label: '2nd & 3rd' },
                 { id: '4th_degree', label: '4th (Chevalier)' },
@@ -916,7 +916,7 @@ export default function MilestonesClient({ data }: Props) {
 
           {filteredSameDateGroups.length === 0 ? (
             <div className="card" style={{ padding: 40, textAlign: 'center', color: '#64748b' }}>
-              No degree date groups match these filters. Try unchecking &ldquo;2+ Brothers Only&rdquo; or clearing your search.
+              No exemplification date groups match these filters. Try unchecking &ldquo;2+ Brothers Only&rdquo; or clearing your search.
             </div>
           ) : (
             <div style={{ display: 'grid', gap: 16 }}>

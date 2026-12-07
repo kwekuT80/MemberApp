@@ -30,7 +30,7 @@ function formatDegreeSummary(d: any): string {
 export default function MemberMainForm({ initialMember, mode, redirectTo }: Props) {
   const supabase = createClient();
   const TABS = mode === 'registrar' 
-    ? ['Bio', 'Family', 'Employment', 'Degrees', 'Uniform & Ranks', 'Lifecycle']
+    ? ['Bio', 'Family', 'Employment', 'Exemplifications', 'Uniform & Ranks', 'Lifecycle']
     : ['Bio', 'Family', 'Employment'];
     
   const [activeTab, setActiveTab] = useState(0);
@@ -413,19 +413,19 @@ export default function MemberMainForm({ initialMember, mode, redirectTo }: Prop
               {/* Detailed Degree Header & Navigation */}
               <div style={{ padding: 16, background: 'rgba(212, 175, 55, 0.05)', borderRadius: 12, border: '1px dashed var(--gold)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
                 <div>
-                  <div style={{ fontWeight: 800, color: 'var(--navy)', fontSize: 15 }}>Detailed Degree & Exemplification Records</div>
+                  <div style={{ fontWeight: 800, color: 'var(--navy)', fontSize: 15 }}>Exemplification Records</div>
                   <div style={{ fontSize: 12, opacity: 0.8, marginTop: 2 }}>
                     {degreesList.length > 0 
-                      ? `${degreesList.length} exemplification record(s) on file. Click 'Manage Degrees' to edit dates, places, or add new degrees.`
-                      : 'Exemplification records are displayed below. Click \'Manage Degrees\' to record or edit conferrals.'}
+                      ? `${degreesList.length} exemplification record(s) on file. Click 'Manage Exemplifications' to edit dates, places, or add new exemplifications.`
+                      : 'Exemplification records are displayed below. Click \'Manage Exemplifications\' to record or edit conferrals.'}
                   </div>
                 </div>
                 {form.id ? (
                   <Link href={manageUrl} className="tab tab-active">
-                    Manage Degrees →
+                    Manage Exemplifications →
                   </Link>
                 ) : (
-                  <span style={{ fontSize: 12, fontStyle: 'italic' }}>Save member first to manage degrees.</span>
+                  <span style={{ fontSize: 12, fontStyle: 'italic' }}>Save member first to manage exemplifications.</span>
                 )}
               </div>
 
@@ -520,7 +520,7 @@ export default function MemberMainForm({ initialMember, mode, redirectTo }: Prop
               {otherDegrees.length > 0 && (
                 <div style={{ marginTop: 4, padding: 16, background: '#ffffff', borderRadius: 10, border: '1px solid #cbd5e1' }}>
                   <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--navy)', textTransform: 'uppercase', marginBottom: 10, letterSpacing: '0.5px' }}>
-                    Additional Degree Conferrals
+                    Additional Exemplifications
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10 }}>
                     {otherDegrees.map((d: any, idx: number) => (

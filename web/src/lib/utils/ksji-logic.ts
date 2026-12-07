@@ -1479,7 +1479,7 @@ export function buildFormalCitation(params: {
     ? ' Though he has answered the final roll call into eternity, his legacy of discipline and faith shines brightly upon the altar of Commandery #500.' 
     : ' In witness of his exemplary character, steadfast fortitude, and faithful leadership, we hereby certify his standing as a true Knight of the Order.';
 
-  return `This citation is proudly presented in recognition of ${fullName}, a ${rankTerm} of the Knights of St. John International. Having been initiated on ${joinedDate}, he has since exemplified the highest ideals of our Order through his dedicated service as ${highestPos} and beyond. His journey through the sacred degrees of exemplification stands as an enduring testament to his faith, fraternity, and unwavering commitment to the growth of the Commandery.${memorialPart}`;
+  return `This citation is proudly presented in recognition of ${fullName}, a ${rankTerm} of the Knights of St. John International. Having been initiated on ${joinedDate}, he has since exemplified the highest ideals of our Order through his dedicated service as ${highestPos} and beyond. His journey through the sacred stages of exemplification stands as an enduring testament to his faith, fraternity, and unwavering commitment to the growth of the Commandery.${memorialPart}`;
 }
 
 // ============================================================================

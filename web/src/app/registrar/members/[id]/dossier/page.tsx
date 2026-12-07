@@ -374,7 +374,7 @@ export default function MemberDossierPage() {
               <thead>
                 <tr>
                   <th style={tableH}>Date</th>
-                  <th style={tableH}>Degree / Milestone</th>
+                  <th style={tableH}>Exemplification / Milestone</th>
                   <th style={tableH}>Location</th>
                 </tr>
               </thead>
