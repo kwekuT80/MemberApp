@@ -343,3 +343,172 @@ export function computeExemplificationEligibility(
     return b.yearsOfService - a.yearsOfService;
   });
 }
+
+export type DegreeCategoryKey = '1st_degree' | '2nd_3rd_degree' | '4th_degree' | '5th_degree';
+
+export interface SameDateCompanion {
+  memberId: string;
+  degreeRecordId: string | null;
+  fullName: string;
+  rawDegreeType: string;
+  degreeDate: string;
+  degreePlace: string | null;
+  status: string;
+  isDeceased: boolean;
+}
+
+export interface SameDateExemplificationGroup {
+  groupKey: string; // e.g. "4th_degree::2016-08-14"
+  degreeCategory: DegreeCategoryKey;
+  degreeLabel: string;
+  degreeDate: string; // YYYY-MM-DD
+  knownPlaces: string[];
+  missingPlaceCount: number;
+  companions: SameDateCompanion[];
+}
+
+export function normalizeDegreeCategory(rawType?: string | null): {
+  key: DegreeCategoryKey;
+  label: string;
+} | null {
+  const dt = String(rawType || '').trim().toLowerCase();
+  if (!dt) return null;
+
+  if (dt.includes('5th') || dt.includes('fifth') || dt.includes('noble')) {
+    return { key: '5th_degree', label: '5th Degree (Noble Temple)' };
+  }
+  if (dt.includes('4th') || dt.includes('fourth') || dt.includes('chevalier')) {
+    return { key: '4th_degree', label: '4th Degree (Order of the Chevalier)' };
+  }
+  if (
+    dt.includes('2nd') ||
+    dt.includes('second') ||
+    dt.includes('3rd') ||
+    dt.includes('third')
+  ) {
+    return { key: '2nd_3rd_degree', label: '2nd & 3rd Degrees' };
+  }
+  if (dt.includes('1st') || dt.includes('first') || dt.includes('initiation')) {
+    return { key: '1st_degree', label: '1st Degree (Initiation)' };
+  }
+  return null;
+}
+
+function normalizeIsoDate(raw?: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = String(raw).trim();
+  const isoMatch = trimmed.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (isoMatch) return isoMatch[1];
+  const d = new Date(trimmed);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toISOString().split('T')[0];
+}
+
+/**
+ * Groups ALL non-system members (including deceased/transferred brothers, whose memories
+ * often confirm historical ceremonies) by normalized Degree Category + Exact Date (YYYY-MM-DD).
+ * Does NOT assume same venue; surfaces all recorded venues + missing gaps to help verify records.
+ */
+export function computeSameDateExemplificationGroups(
+  members: any[]
+): SameDateExemplificationGroup[] {
+  const groupMap = new Map<string, SameDateExemplificationGroup>();
+
+  for (const m of members) {
+    if (!m || isSystemMember(m)) continue;
+
+    const degrees = Array.isArray(m.degrees) ? m.degrees : [];
+    const displayTitle = formatMemberTitle(m.title, degrees);
+    const fullName = `${displayTitle} ${m.first_name || ''} ${m.surname || ''}`.replace(/\s+/g, ' ').trim();
+    const isDeceased = Boolean(m.is_deceased) || String(m.status || '').toLowerCase() === 'deceased';
+    const memberStatus = isDeceased ? 'Memorial Roll' : (m.status || 'Active');
+
+    const perMemberSeenGroups = new Map<string, SameDateCompanion>();
+
+    for (const d of degrees) {
+      const cat = normalizeDegreeCategory(d?.degree_type);
+      const dateStr = normalizeIsoDate(d?.degree_date);
+      if (!cat || !dateStr) continue;
+
+      const gKey = `${cat.key}::${dateStr}`;
+      const place = d?.degree_place && String(d.degree_place).trim() ? String(d.degree_place).trim() : null;
+
+      const existingComp = perMemberSeenGroups.get(gKey);
+      if (!existingComp || (!existingComp.degreePlace && place)) {
+        perMemberSeenGroups.set(gKey, {
+          memberId: m.id,
+          degreeRecordId: d?.id || null,
+          fullName,
+          rawDegreeType: d?.degree_type || cat.label,
+          degreeDate: dateStr,
+          degreePlace: place,
+          status: memberStatus,
+          isDeceased,
+        });
+      }
+    }
+
+    // Fallback: if brother has no 1st Degree row in degrees, include initiationDate if non-transferee
+    const has1stInDegrees = Array.from(perMemberSeenGroups.keys()).some((k) => k.startsWith('1st_degree::'));
+    if (!has1stInDegrees) {
+      const initRec = getMemberInitiationRecord(m);
+      const initDate = normalizeIsoDate(initRec.initiationDate);
+      if (initDate) {
+        const gKey = `1st_degree::${initDate}`;
+        perMemberSeenGroups.set(gKey, {
+          memberId: m.id,
+          degreeRecordId: null,
+          fullName,
+          rawDegreeType: '1st Degree (Initiation)',
+          degreeDate: initDate,
+          degreePlace: initRec.initiationPlace || m.degree1_place || null,
+          status: memberStatus,
+          isDeceased,
+        });
+      }
+    }
+
+    for (const [gKey, companion] of perMemberSeenGroups.entries()) {
+      const [catKey] = gKey.split('::') as [DegreeCategoryKey, string];
+      const catMeta =
+        catKey === '5th_degree'
+          ? '5th Degree (Noble Temple)'
+          : catKey === '4th_degree'
+          ? '4th Degree (Order of the Chevalier)'
+          : catKey === '2nd_3rd_degree'
+          ? '2nd & 3rd Degrees'
+          : '1st Degree (Initiation)';
+
+      let group = groupMap.get(gKey);
+      if (!group) {
+        group = {
+          groupKey: gKey,
+          degreeCategory: catKey,
+          degreeLabel: catMeta,
+          degreeDate: companion.degreeDate,
+          knownPlaces: [],
+          missingPlaceCount: 0,
+          companions: [],
+        };
+        groupMap.set(gKey, group);
+      }
+
+      group.companions.push(companion);
+      if (companion.degreePlace) {
+        if (!group.knownPlaces.includes(companion.degreePlace)) {
+          group.knownPlaces.push(companion.degreePlace);
+        }
+      } else {
+        group.missingPlaceCount++;
+      }
+    }
+  }
+
+  // Sort groups by date descending (newest first), and within each group alphabetically
+  return Array.from(groupMap.values())
+    .map((g) => ({
+      ...g,
+      companions: g.companions.sort((a, b) => a.fullName.localeCompare(b.fullName)),
+    }))
+    .sort((a, b) => b.degreeDate.localeCompare(a.degreeDate));
+}

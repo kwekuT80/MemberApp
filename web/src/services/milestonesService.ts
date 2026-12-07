@@ -6,9 +6,10 @@ import { sendBulkCommunications } from '@/services/communicationService';
 import {
   computeJubileeTracker,
   computeExemplificationEligibility,
+  computeSameDateExemplificationGroups,
   JubileeTrackerItem,
   ExemplificationCandidate,
-  ExemplificationTarget,
+  SameDateExemplificationGroup,
 } from '@/lib/utils/fraternalMilestones';
 import { isSystemMember } from '@/lib/utils/ksji-logic';
 
@@ -31,6 +32,7 @@ export interface MilestonesDashboardData {
     fifthReady: number;
   };
   botRecipients: BotRecipientContact[];
+  sameDateGroups: SameDateExemplificationGroup[];
 }
 
 export async function getMilestonesAndEligibilityData(options?: {
@@ -55,6 +57,7 @@ export async function getMilestonesAndEligibilityData(options?: {
         is_deceased,
         date_joined,
         transfer_from,
+        degree1_place,
         rank,
         uniform_positions,
         degrees(id, degree_type, degree_date, degree_place),
@@ -76,6 +79,7 @@ export async function getMilestonesAndEligibilityData(options?: {
   });
 
   const candidates = computeExemplificationEligibility(eligibleMembers);
+  const sameDateGroups = computeSameDateExemplificationGroups(eligibleMembers);
 
   const countsByTarget = {
     secondThirdReady: candidates.filter((c) => c.targetDegree === '2nd_3rd' && c.readinessStatus === 'ready').length,
@@ -159,6 +163,7 @@ export async function getMilestonesAndEligibilityData(options?: {
     candidates,
     countsByTarget,
     botRecipients: Array.from(botMap.values()),
+    sameDateGroups,
   };
 }
 

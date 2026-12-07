@@ -7,7 +7,12 @@ import {
   MilestonesDashboardData,
   dispatchMilestoneNotification,
 } from '@/services/milestonesService';
-import { ExemplificationTarget } from '@/lib/utils/fraternalMilestones';
+import { backfillBlankDegreePlaces } from '@/services/degreesService';
+import {
+  DegreeCategoryKey,
+  ExemplificationTarget,
+  SameDateExemplificationGroup,
+} from '@/lib/utils/fraternalMilestones';
 import { formatDisplayDate } from '@/lib/utils/ksji-logic';
 import SmsSegmentCalculator from '@/components/communications/SmsSegmentCalculator';
 
@@ -15,12 +20,17 @@ interface Props {
   data: MilestonesDashboardData;
 }
 
-type ActiveTab = 'exemplifications' | 'jubilees';
+type ActiveTab = 'exemplifications' | 'jubilees' | 'same_date';
 
 export default function MilestonesClient({ data }: Props) {
   const searchParams = useSearchParams();
+  const tabParam = searchParams.get('tab');
   const initialTab: ActiveTab =
-    searchParams.get('tab') === 'jubilees' ? 'jubilees' : 'exemplifications';
+    tabParam === 'jubilees'
+      ? 'jubilees'
+      : tabParam === 'same_date'
+      ? 'same_date'
+      : 'exemplifications';
 
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialTab);
 
@@ -32,6 +42,16 @@ export default function MilestonesClient({ data }: Props) {
   // Jubilee filters & selections
   const [onlyMajorJubilees, setOnlyMajorJubilees] = useState<boolean>(false);
   const [selectedJubileeIds, setSelectedJubileeIds] = useState<Set<string>>(new Set());
+
+  // Same-date group filters & local mutable mirror for backfill feedback
+  const [sameDateGroups, setSameDateGroups] = useState<SameDateExemplificationGroup[]>(
+    () => data.sameDateGroups || []
+  );
+  const [sameDateDegreeFilter, setSameDateDegreeFilter] = useState<'all' | DegreeCategoryKey>('all');
+  const [onlyMultiBrotherGroups, setOnlyMultiBrotherGroups] = useState<boolean>(true);
+  const [onlyGroupsMissingVenue, setOnlyGroupsMissingVenue] = useState<boolean>(false);
+  const [sameDateSearch, setSameDateSearch] = useState<string>('');
+  const [backfillingGroupKey, setBackfillingGroupKey] = useState<string | null>(null);
 
   // Action Composer Modal State
   const [modalMode, setModalMode] = useState<'prompt_brothers' | 'notify_bot' | 'congratulate_jubilees' | null>(null);
@@ -60,6 +80,74 @@ export default function MilestonesClient({ data }: Props) {
   const filteredJubilees = useMemo(() => {
     return data.jubilees.filter((j) => (!onlyMajorJubilees ? true : j.isMajorJubilee));
   }, [data.jubilees, onlyMajorJubilees]);
+
+  const filteredSameDateGroups = useMemo(() => {
+    const q = sameDateSearch.trim().toLowerCase();
+    return sameDateGroups.filter((g) => {
+      if (sameDateDegreeFilter !== 'all' && g.degreeCategory !== sameDateDegreeFilter) return false;
+      if (onlyMultiBrotherGroups && g.companions.length < 2) return false;
+      if (onlyGroupsMissingVenue && g.missingPlaceCount === 0) return false;
+      if (q) {
+        const hit =
+          g.degreeDate.includes(q) ||
+          g.degreeLabel.toLowerCase().includes(q) ||
+          g.knownPlaces.some((p) => p.toLowerCase().includes(q)) ||
+          g.companions.some((c) => c.fullName.toLowerCase().includes(q));
+        if (!hit) return false;
+      }
+      return true;
+    });
+  }, [sameDateGroups, sameDateDegreeFilter, onlyMultiBrotherGroups, onlyGroupsMissingVenue, sameDateSearch]);
+
+  const handleBackfillGroupVenue = async (group: SameDateExemplificationGroup, venuePlace: string) => {
+    const blankIds = group.companions
+      .filter((c) => !c.degreePlace && c.degreeRecordId)
+      .map((c) => c.degreeRecordId!);
+
+    if (blankIds.length === 0) {
+      alert('No editable blank degree rows found in this date group.');
+      return;
+    }
+
+    const ok = window.confirm(
+      `Apply "${venuePlace}" to ${blankIds.length} brother(s) in "${group.degreeLabel} (${formatDisplayDate(group.degreeDate)})" who currently have no venue recorded?\n\nNote: Existing recorded venues will NOT be overwritten. Only confirm if you have verified these brothers attended that ceremony.`
+    );
+    if (!ok) return;
+
+    setBackfillingGroupKey(group.groupKey);
+    try {
+      const res = await backfillBlankDegreePlaces({
+        degreeRecordIds: blankIds,
+        venuePlace,
+      });
+      if (!res.success) {
+        alert(res.error || 'Could not update blank venues.');
+        return;
+      }
+
+      setSameDateGroups((prev) =>
+        prev.map((g) => {
+          if (g.groupKey !== group.groupKey) return g;
+          const updatedCompanions = g.companions.map((c) =>
+            !c.degreePlace && c.degreeRecordId ? { ...c, degreePlace: venuePlace } : c
+          );
+          const knownPlaces = Array.from(
+            new Set(updatedCompanions.map((c) => c.degreePlace).filter(Boolean) as string[])
+          );
+          const missingPlaceCount = updatedCompanions.filter((c) => !c.degreePlace).length;
+          return {
+            ...g,
+            companions: updatedCompanions,
+            knownPlaces,
+            missingPlaceCount,
+          };
+        })
+      );
+      alert(`Updated ${res.updatedCount} blank degree record(s) with "${venuePlace}".`);
+    } finally {
+      setBackfillingGroupKey(null);
+    }
+  };
 
   const selectedCandidatesList = useMemo(() => {
     return data.candidates.filter((c) =>
@@ -332,6 +420,22 @@ export default function MilestonesClient({ data }: Props) {
             }}
           >
             🏆 Fraternal Jubilees ({data.jubilees.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('same_date')}
+            style={{
+              padding: '9px 18px',
+              borderRadius: 8,
+              border: 'none',
+              cursor: 'pointer',
+              fontWeight: 800,
+              fontSize: 13,
+              background: activeTab === 'same_date' ? '#10233F' : '#e2e8f0',
+              color: activeTab === 'same_date' ? '#ffffff' : '#334155',
+            }}
+          >
+            📅 Same-Date Degree Groups ({sameDateGroups.filter((g) => g.companions.length >= 2).length})
           </button>
         </div>
       </div>
@@ -726,6 +830,191 @@ export default function MilestonesClient({ data }: Props) {
               </table>
             )}
           </div>
+        </>
+      )}
+
+      {/* ════════════════════════════════════════════════════════════════════════ */}
+      {/* TAB 3: SAME-DATE DEGREE EXEMPLIFICATION GROUPS (MEMORY JOGGER) */}
+      {/* ════════════════════════════════════════════════════════════════════════ */}
+      {activeTab === 'same_date' && (
+        <>
+          <div
+            style={{
+              fontSize: 12.5,
+              color: '#78350f',
+              background: '#fffbeb',
+              border: '1px solid #fcd34d',
+              padding: '12px 16px',
+              borderRadius: 10,
+              lineHeight: 1.5,
+            }}
+          >
+            <strong>Same-Date Exemplification Memory Jogger:</strong> Groups brothers exemplified into the same degree on the exact same calendar date.
+            Sharing a date does <strong>not</strong> automatically mean everyone attended the same venue — use recorded venues below to jog memories and optionally backfill verified blank venue fields.
+          </div>
+
+          <div
+            className="card"
+            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}
+          >
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              {[
+                { id: 'all', label: 'All Degrees' },
+                { id: '1st_degree', label: '1st Degree' },
+                { id: '2nd_3rd_degree', label: '2nd & 3rd' },
+                { id: '4th_degree', label: '4th (Chevalier)' },
+                { id: '5th_degree', label: '5th (Noble)' },
+              ].map((pill) => (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => setSameDateDegreeFilter(pill.id as any)}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 8,
+                    border: 'none',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    background: sameDateDegreeFilter === pill.id ? '#10233F' : '#f1f5f9',
+                    color: sameDateDegreeFilter === pill.id ? '#ffffff' : '#475569',
+                  }}
+                >
+                  {pill.label}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={onlyMultiBrotherGroups}
+                  onChange={(e) => setOnlyMultiBrotherGroups(e.target.checked)}
+                />
+                <span>2+ Brothers Only</span>
+              </label>
+
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={onlyGroupsMissingVenue}
+                  onChange={(e) => setOnlyGroupsMissingVenue(e.target.checked)}
+                />
+                <span>Missing Venues Only</span>
+              </label>
+
+              <input
+                type="text"
+                placeholder="🔍 Name, venue, or date..."
+                value={sameDateSearch}
+                onChange={(e) => setSameDateSearch(e.target.value)}
+                style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 12.5, minWidth: 210 }}
+              />
+            </div>
+          </div>
+
+          {filteredSameDateGroups.length === 0 ? (
+            <div className="card" style={{ padding: 40, textAlign: 'center', color: '#64748b' }}>
+              No degree date groups match these filters. Try unchecking &ldquo;2+ Brothers Only&rdquo; or clearing your search.
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gap: 16 }}>
+              {filteredSameDateGroups.map((group) => {
+                const editableBlankCount = group.companions.filter((c) => !c.degreePlace && c.degreeRecordId).length;
+                return (
+                  <div key={group.groupKey} className="card" style={{ borderLeft: '4px solid #C9A84C', display: 'grid', gap: 12 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
+                      <div>
+                        <div style={{ fontSize: 11, fontWeight: 800, color: '#1e3a8a', textTransform: 'uppercase', letterSpacing: 0.6 }}>
+                          {group.degreeLabel}
+                        </div>
+                        <h3 style={{ margin: '2px 0 4px', fontSize: 17, fontWeight: 900, color: '#0A1628' }}>
+                          📅 {formatDisplayDate(group.degreeDate)} ({group.companions.length} Brother{group.companions.length === 1 ? '' : 's'})
+                        </h3>
+                        <div style={{ fontSize: 12, color: '#475569' }}>
+                          Recorded venues in group:{' '}
+                          {group.knownPlaces.length > 0 ? (
+                            <strong style={{ color: '#15803d' }}>{group.knownPlaces.join(' | ')}</strong>
+                          ) : (
+                            <span style={{ color: '#b45309', fontWeight: 700 }}>None recorded yet</span>
+                          )}
+                          {group.missingPlaceCount > 0 && (
+                            <span style={{ color: '#b45309', marginLeft: 8 }}>
+                              • {group.missingPlaceCount} blank venue{group.missingPlaceCount === 1 ? '' : 's'}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {group.knownPlaces.length > 0 && editableBlankCount > 0 && (
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                          {group.knownPlaces.map((place) => (
+                            <button
+                              key={place}
+                              type="button"
+                              disabled={backfillingGroupKey === group.groupKey}
+                              onClick={() => handleBackfillGroupVenue(group, place)}
+                              style={{
+                                padding: '6px 12px',
+                                borderRadius: 8,
+                                border: '1px solid #86efac',
+                                background: '#f0fdf4',
+                                color: '#166534',
+                                fontSize: 11.5,
+                                fontWeight: 800,
+                                cursor: backfillingGroupKey === group.groupKey ? 'not-allowed' : 'pointer',
+                              }}
+                            >
+                              ✨ Fill {editableBlankCount} Blank with &ldquo;{place.slice(0, 26)}{place.length > 26 ? '…' : ''}&rdquo;
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: 8 }}>
+                      {group.companions.map((c) => (
+                        <Link
+                          key={c.memberId}
+                          href={`/registrar/members/${c.memberId}/exemplification`}
+                          style={{
+                            textDecoration: 'none',
+                            background: '#f8fafc',
+                            border: '1px solid #e2e8f0',
+                            borderRadius: 8,
+                            padding: '9px 12px',
+                            display: 'grid',
+                            gap: 3,
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                            <span style={{ fontWeight: 800, fontSize: 12.5, color: '#0A1628' }}>{c.fullName}</span>
+                            <span
+                              style={{
+                                fontSize: 10,
+                                fontWeight: 700,
+                                padding: '1px 6px',
+                                borderRadius: 4,
+                                background: c.isDeceased ? '#f3e8ff' : '#e2e8f0',
+                                color: c.isDeceased ? '#6b21a8' : '#334155',
+                              }}
+                            >
+                              {c.isDeceased ? '🕊️ Memorial' : c.status}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: 11, color: '#64748b' }}>Record: {c.rawDegreeType}</div>
+                          <div style={{ fontSize: 11, fontWeight: 700, color: c.degreePlace ? '#15803d' : '#b45309' }}>
+                            {c.degreePlace ? `📍 ${c.degreePlace}` : '📍 Venue Not Recorded (click to edit)'}
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </>
       )}
 

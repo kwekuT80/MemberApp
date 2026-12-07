@@ -251,9 +251,12 @@ export default async function JubileeAndEligibilityWidget() {
         </div>
 
         <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 11.5, color: '#64748b' }}>
-            BOT Members resolved: <strong>{botRecipients.length}</strong>
-          </span>
+          <Link
+            href="/registrar/governance/milestones?tab=same_date"
+            style={{ fontSize: 11.5, color: '#1e3a8a', fontWeight: 700, textDecoration: 'none' }}
+          >
+            🤝 Same-Date Degree Groups →
+          </Link>
           <Link
             href="/registrar/governance/milestones?tab=exemplifications"
             style={{

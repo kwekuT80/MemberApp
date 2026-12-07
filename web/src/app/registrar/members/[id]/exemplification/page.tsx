@@ -4,8 +4,9 @@ import DegreesEditor from '@/components/member-sections/DegreesEditor';
 import EmptyState from '@/components/shared/EmptyState';
 import { requireRegistrar } from '@/lib/auth/requireRegistrar';
 import { getMemberById } from '@/services/memberService';
-import { getDegreesByMemberId } from '@/services/degreesService';
+import { getDegreesByMemberId, getSameDateCompanionsForMember } from '@/services/degreesService';
 import { getDegreeTypeNames } from '@/services/lookupService';
+import SameDateExemplificationPanel from '@/components/member-sections/SameDateExemplificationPanel';
 
 export default async function RegistrarMemberExemplificationPage({
   params,
@@ -24,9 +25,10 @@ export default async function RegistrarMemberExemplificationPage({
     );
   }
 
-  const [degrees, degreeTypes] = await Promise.all([
+  const [degrees, degreeTypes, sameDateCohorts] = await Promise.all([
     getDegreesByMemberId(member.id),
     getDegreeTypeNames(),
+    getSameDateCompanionsForMember(member.id),
   ]);
 
   return (
@@ -42,6 +44,7 @@ export default async function RegistrarMemberExemplificationPage({
           ← Back to Member Profile
         </Link>
         <DegreesEditor memberId={member.id} initialDegrees={degrees} degreeTypes={degreeTypes} member={member} />
+        <SameDateExemplificationPanel cohorts={sameDateCohorts} isRegistrar={true} />
       </div>
     </RegistrarShell>
   );

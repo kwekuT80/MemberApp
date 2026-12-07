@@ -4,8 +4,9 @@ import DegreesEditor from '@/components/member-sections/DegreesEditor';
 import EmptyState from '@/components/shared/EmptyState';
 import { requireUser } from '@/lib/auth/requireUser';
 import { getMyMember } from '@/services/memberService';
-import { getDegreesByMemberId } from '@/services/degreesService';
+import { getDegreesByMemberId, getSameDateCompanionsForMember } from '@/services/degreesService';
 import { getDegreeTypeNames } from '@/services/lookupService';
+import SameDateExemplificationPanel from '@/components/member-sections/SameDateExemplificationPanel';
 import {
   computeExemplificationEligibility,
   computeJubileeTracker,
@@ -24,9 +25,10 @@ export default async function MeExemplificationPage() {
     );
   }
 
-  const [degrees, degreeTypes] = await Promise.all([
+  const [degrees, degreeTypes, sameDateCohorts] = await Promise.all([
     getDegreesByMemberId(member.id),
     getDegreeTypeNames(),
+    getSameDateCompanionsForMember(member.id),
   ]);
 
   const enrichedMember = { ...member, degrees };
@@ -91,6 +93,7 @@ export default async function MeExemplificationPage() {
         )}
 
         <DegreesEditor memberId={member.id} initialDegrees={degrees} degreeTypes={degreeTypes} member={member} />
+        <SameDateExemplificationPanel cohorts={sameDateCohorts} isRegistrar={false} />
       </div>
     </MemberShell>
   );
