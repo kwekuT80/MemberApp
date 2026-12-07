@@ -9,6 +9,7 @@ import { searchMembers, getUpcomingBirthdayMembers } from '@/services/memberServ
 import WaitingRoom from '@/components/auth/WaitingRoom';
 import { getRegistrarWaitingRoomData } from '@/services/profileService';
 import BirthdaysWidget from '@/components/dashboard/BirthdaysWidget';
+import JubileeAndEligibilityWidget from '@/components/dashboard/JubileeAndEligibilityWidget';
 
 export default async function RegistrarPage() {
   await requireRegistrar();
@@ -128,6 +129,9 @@ export default async function RegistrarPage() {
 
       {/* Upcoming Birthdays Section */}
       <BirthdaysWidget isRegistrar={true} />
+
+      {/* Fraternal Jubilees & Degree Exemplification Due Tracker */}
+      <JubileeAndEligibilityWidget />
 
       {/* Visual Insights Section */}
       <div className="card" style={{ marginBottom: 32 }}>
