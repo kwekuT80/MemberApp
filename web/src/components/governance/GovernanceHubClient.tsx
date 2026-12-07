@@ -876,6 +876,43 @@ export default function GovernanceHubClient({
             <p style={{ margin: '10px 0 0', fontSize: 15, color: '#94A3B8', maxWidth: 650, lineHeight: 1.6 }}>
               St. Margaret-Mary Commandery No. 500 — Unified directory of Commandery Officers, Constitutional Board of Trustees, Degree Temples, and Standing Committees.
             </p>
+            <div style={{ marginTop: 16, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <Link
+                href="/registrar/governance/milestones?tab=exemplifications"
+                style={{
+                  background: '#C9A84C',
+                  color: '#0A1628',
+                  textDecoration: 'none',
+                  padding: '9px 16px',
+                  borderRadius: 10,
+                  fontSize: 13,
+                  fontWeight: 800,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <span>⚔️ Exemplification Due &amp; BOT Prompts</span>
+              </Link>
+              <Link
+                href="/registrar/governance/milestones?tab=jubilees"
+                style={{
+                  background: 'rgba(255, 255, 255, 0.1)',
+                  color: '#FDE047',
+                  border: '1px solid rgba(253, 224, 71, 0.35)',
+                  textDecoration: 'none',
+                  padding: '9px 16px',
+                  borderRadius: 10,
+                  fontSize: 13,
+                  fontWeight: 800,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <span>🏆 Fraternal Jubilee Tracker</span>
+              </Link>
+            </div>
           </div>
 
           {/* Metric Badges */}

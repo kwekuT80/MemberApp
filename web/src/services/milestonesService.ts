@@ -115,28 +115,31 @@ export async function getMilestonesAndEligibilityData(options?: {
   if (governance?.boardOfTrustees) {
     const bot = governance.boardOfTrustees;
     if (bot.chairman) {
+      const chairName = `${bot.chairman.memberTitle || bot.chairman.title || ''} ${bot.chairman.firstName} ${bot.chairman.surname}`.replace(/\s+/g, ' ').trim();
       addBotMember(
         bot.chairman.memberId,
-        `${bot.chairman.title || ''} ${bot.chairman.name}`.trim(),
+        chairName,
         'Chairman (Worthy President)',
         bot.chairman.phone,
         bot.chairman.email
       );
     }
     for (const t of bot.electedTrustees || []) {
+      const tName = `${t.memberTitle || t.title || ''} ${t.firstName} ${t.surname}`.replace(/\s+/g, ' ').trim();
       addBotMember(
         t.memberId,
-        `${t.title || ''} ${t.name}`.trim(),
-        t.role?.title || 'Elected Trustee',
+        tName,
+        t.positionTitle || 'Elected Trustee',
         t.phone,
         t.email
       );
     }
     for (const eo of bot.executiveOfficers || []) {
+      const eoName = `${eo.memberTitle || eo.title || ''} ${eo.firstName} ${eo.surname}`.replace(/\s+/g, ' ').trim();
       addBotMember(
         eo.memberId,
-        `${eo.title || ''} ${eo.name}`.trim(),
-        eo.role?.title || 'Executive Officer (BOT)',
+        eoName,
+        eo.positionTitle || 'Executive Officer (BOT)',
         eo.phone,
         eo.email
       );

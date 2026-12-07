@@ -499,6 +499,25 @@ export default function ReportsPage() {
           </Link>
 
           <Link
+            href="/registrar/governance/milestones"
+            style={{
+              background: '#047857',
+              color: '#FFFFFF',
+              textDecoration: 'none',
+              padding: '12px 20px',
+              borderRadius: 10,
+              fontWeight: 900,
+              fontSize: 14,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              boxShadow: '0 4px 12px rgba(4,120,87,0.3)'
+            }}
+          >
+            <span>🏆 Jubilees &amp; Exemplification Alerts</span>
+          </Link>
+
+          <Link
             href="/registrar/members/id-cards"
             style={{
               background: '#D4AF37',
