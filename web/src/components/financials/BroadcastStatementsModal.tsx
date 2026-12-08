@@ -1,10 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { broadcastFinancialStatements } from '@/services/communicationService';
 import { formatDisplayDate } from '@/lib/utils/ksji-logic';
+import { resolveRecipientMessage } from '@/lib/utils/messageTemplates';
 import SmsSegmentCalculator from '@/components/communications/SmsSegmentCalculator';
+import ResolvedMessagePreview, {
+  type PreviewRecipient,
+} from '@/components/communications/ResolvedMessagePreview';
 
 interface BroadcastStatementsModalProps {
   isOpen: boolean;
@@ -28,22 +32,57 @@ export default function BroadcastStatementsModal({
     queueTableMissing?: boolean;
   } | null>(null);
 
+  // Filter out deceased, dismissed, transfer-out, system, senior exempt (matches server dispatch)
+  const eligibleMembers = useMemo(
+    () =>
+      summaries.filter((m) => {
+        const s = String(m.status || '').trim().toLowerCase();
+        if (m.is_deceased === true || ['deceased', 'dismissed', 'transfer-out', 'transferred', 'system'].includes(s)) {
+          return false;
+        }
+        if (m.is_senior_exempt) return false;
+        return true;
+      }),
+    [summaries]
+  );
+
+  const outstandingMembers = useMemo(
+    () =>
+      eligibleMembers.filter((m) => {
+        const bal = parseFloat(String(m.outstanding_balance || 0));
+        return bal > 0;
+      }),
+    [eligibleMembers]
+  );
+
+  const activeList = target === 'outstanding_only' ? outstandingMembers : eligibleMembers;
+
+  const previewRecipients = useMemo<PreviewRecipient[]>(() => {
+    const asOfDate = formatDisplayDate(new Date().toISOString());
+    return activeList.slice(0, 60).map((m) => ({
+      id: m.id,
+      fullName: m.full_name || m.surname || 'Brother',
+      phone: m.phone || m.mobile || null,
+      email: m.email || null,
+      variables: {
+        memberName: m.full_name || 'Brother',
+        assessed: m.total_assessed,
+        paid: m.total_paid,
+        balance: m.outstanding_balance,
+        statementDate: asOfDate,
+      },
+    }));
+  }, [activeList]);
+
   if (!isOpen) return null;
 
-  // Filter out deceased, dismissed, senior exempt
-  const eligibleMembers = summaries.filter(m => {
-    if (m.is_deceased || m.status === 'Deceased' || m.status === 'Dismissed') return false;
-    if (m.is_senior_exempt) return false;
-    return true;
-  });
-
-  const outstandingMembers = eligibleMembers.filter(m => {
-    const bal = parseFloat(String(m.outstanding_balance || 0));
-    return bal > 0;
-  });
-
-  const targetCount = target === 'outstanding_only' ? outstandingMembers.length : eligibleMembers.length;
-  const sampleStatementSms = `KSJI Commandery No. 500 Statement (${formatDisplayDate(new Date().toISOString())})\nDear Brother John Mensah,\nAssessed: GHS 1,250.00\nPaid: GHS 800.00\nBalance Due: GHS 450.00\nPlease settle with the Fin Registrar. Fraternally, KSJI 500.`;
+  const targetCount = activeList.length;
+  const firstResolvedSms = previewRecipients[0]
+    ? resolveRecipientMessage({
+        variables: previewRecipients[0].variables,
+        templateId: 'financial_statement',
+      }).smsText
+    : '';
 
   const handleDispatch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -246,33 +285,20 @@ export default function BroadcastStatementsModal({
           {/* Live SMS Segment & Cost Estimator */}
           {(channel === 'sms' || channel === 'both') && (
             <SmsSegmentCalculator
-              text={sampleStatementSms}
+              text={firstResolvedSms}
               recipientCount={targetCount}
               compact={true}
             />
           )}
 
-          {/* Preview of Statement Text */}
-          <div
-            style={{
-              padding: 12,
-              borderRadius: 8,
-              background: '#f8fafc',
-              border: '1px dashed #cbd5e1',
-              fontSize: 12,
-              color: '#334155',
-            }}
-          >
-            <div style={{ fontWeight: 700, color: '#64748b', textTransform: 'uppercase', fontSize: 10, marginBottom: 4 }}>
-              Statement Preview ({formatDisplayDate(new Date().toISOString())})
-            </div>
-            <div style={{ lineHeight: 1.4 }}>
-              &ldquo;KSJI Commandery No. 500 Statement ({formatDisplayDate(new Date().toISOString())})<br/>
-              Dear Brother [Name],<br/>
-              Assessed: GHS 1,250.00 | Paid: GHS 800.00 | <strong>Balance Due: GHS 450.00</strong><br/>
-              Please settle with the Fin Registrar. Fraternally, KSJI 500.&rdquo;
-            </div>
-          </div>
+          {/* True Resolved Statement Preview */}
+          <ResolvedMessagePreview
+            recipients={previewRecipients}
+            channel={channel}
+            templateId="financial_statement"
+            title="True Resolved Financial Statement Preview"
+            compact={true}
+          />
 
           {/* Result Banner */}
           {result && (

@@ -16,7 +16,13 @@ import {
   getMatchingVenuePreset,
   interpolateTemplateVariables,
   getCanonicalFraternalSalutation,
+  buildCanonicalTemplateVariables,
 } from '@/lib/utils/ksji-logic';
+import {
+  renderMessageTemplate,
+  type TemplateId,
+  type TemplateVariables,
+} from '@/lib/utils/messageTemplates';
 import {
   enqueueSmsBatch,
   EnqueueSmsJobInput,
@@ -24,131 +30,7 @@ import {
 
 // Communication template types and renderers
 export type CommunicationType = 'email' | 'sms';
-
-export type TemplateId =
-  | 'payment_reminder'
-  | 'meeting_notice'
-  | 'financial_statement'
-  | 'general';
-
-export interface TemplateVariables {
-  memberName: string;
-  [key: string]: string | number | undefined | null;
-}
-
-// Template engine for Email & Cellular SMS
-function renderTemplate(
-  templateId: TemplateId,
-  variables: TemplateVariables
-): {
-  subject?: string;
-  html: string;
-  text: string;
-} {
-  const name = variables.memberName || 'Brother';
-
-  switch (templateId) {
-    case 'financial_statement': {
-      const assessed = Number(variables.assessed || 0).toLocaleString('en-US', { minimumFractionDigits: 2 });
-      const paid = Number(variables.paid || 0).toLocaleString('en-US', { minimumFractionDigits: 2 });
-      const balance = Number(variables.balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 });
-      const asOf = variables.statementDate || formatDisplayDate(new Date().toISOString());
-
-      return {
-        subject: `KSJI St. John Dues & Assessment Statement - ${name}`,
-        html: `
-          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px; background-color: #ffffff;">
-            <div style="text-align: center; border-bottom: 2px solid #800020; padding-bottom: 15px; margin-bottom: 20px;">
-              <h2 style="color: #800020; margin: 0;">Knights of St. John International</h2>
-              <h4 style="color: #4a5568; margin: 5px 0 0 0;">Commandery No. 500 &mdash; Financial Statement</h4>
-            </div>
-            <p>Dear <strong>${name}</strong>,</p>
-            <p>Here is your dues and assessment ledger standing as of <strong>${asOf}</strong>:</p>
-            <table style="width: 100%; border-collapse: collapse; margin: 20px 0; background-color: #f8fafc;">
-              <tr>
-                <td style="padding: 10px; border: 1px solid #e2e8f0;">Total Assessed:</td>
-                <td style="padding: 10px; border: 1px solid #e2e8f0; text-align: right; font-weight: bold;">GHS ${assessed}</td>
-              </tr>
-              <tr>
-                <td style="padding: 10px; border: 1px solid #e2e8f0;">Total Paid / Credited:</td>
-                <td style="padding: 10px; border: 1px solid #e2e8f0; text-align: right; font-weight: bold; color: #16a34a;">GHS ${paid}</td>
-              </tr>
-              <tr style="background-color: #fef2f2;">
-                <td style="padding: 10px; border: 1px solid #e2e8f0; font-weight: bold; color: #991b1b;">Outstanding Balance:</td>
-                <td style="padding: 10px; border: 1px solid #e2e8f0; text-align: right; font-weight: bold; color: #991b1b;">GHS ${balance}</td>
-              </tr>
-            </table>
-            <p style="font-size: 0.9em; color: #64748b;">
-              Please arrange with the Financial Registrar or via Mobile Money to settle your account promptly. Thank you for your continued commitment and fraternity.
-            </p>
-            <p style="margin-top: 25px; border-top: 1px solid #e2e8f0; padding-top: 15px; color: #475569;">
-              Fraternally,<br/>
-              <strong>Financial Registrar</strong><br/>
-              KSJI Commandery No. 500
-            </p>
-          </div>
-        `,
-        text: `KSJI Commandery No. 500 Statement (${asOf})\nDear ${name},\nAssessed: GHS ${assessed}\nPaid: GHS ${paid}\nBalance Due: GHS ${balance}\nPlease settle with the Fin Registrar. Fraternally, KSJI 500.`,
-      };
-    }
-
-    case 'meeting_notice': {
-      const title = variables.meetingTitle || 'Commandery Monthly Meeting';
-      const date = variables.meetingDate || 'Upcoming Meeting';
-      const time = variables.meetingTime ? `${variables.meetingTime}` : '';
-      const location =
-        variables.meetingLocation &&
-        String(variables.meetingLocation).trim().toLowerCase() !== 'commandery hall'
-          ? variables.meetingLocation
-          : 'St. Bernadette School';
-      const dateTimeStr = time ? `${date} at ${time}` : date;
-      const uniform = variables.uniform ? `\nUniform: ${variables.uniform}.` : '';
-      const specialNote = variables.note ? `\nNote: ${variables.note}` : '';
-      const mapUrl = variables.mapUrl ? String(variables.mapUrl) : '';
-      const address = variables.venueAddress ? ` (${variables.venueAddress})` : '';
-
-      return {
-        subject: `Notice of Meeting: ${title} - ${dateTimeStr}`,
-        html: `
-          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
-            <h2 style="color: #800020; margin-top: 0;">${title}</h2>
-            <p>Dear <strong>${name}</strong>,</p>
-            <p>You are fraternally invited to attend the following Commandery session:</p>
-            <ul>
-              <li><strong>Date:</strong> ${date}</li>
-              ${time ? `<li><strong>Time:</strong> ${time}</li>` : ''}
-              <li><strong>Venue:</strong> ${location}${address}</li>
-              ${mapUrl ? `<li><strong>Directions:</strong> <a href="${mapUrl}" target="_blank" style="color: #1d4ed8; font-weight: bold;">View on Google Maps</a></li>` : ''}
-              ${variables.uniform ? `<li><strong>Uniform:</strong> ${variables.uniform}</li>` : ''}
-              ${variables.note ? `<li><strong>Note:</strong> ${variables.note}</li>` : ''}
-            </ul>
-            <p>Brothers are kindly requested to be punctual.</p>
-            <p>Fraternally in St. John,<br/><strong>Registrar</strong><br/>KSJI Commandery No. 500</p>
-          </div>
-        `,
-        text: `KSJI Notice: Dear ${name}, you are invited to ${title} on ${dateTimeStr} at ${location}.${mapUrl ? ` Map: ${mapUrl}.` : ''}${uniform}${specialNote}\nFraternally, KSJI 500.`,
-      };
-    }
-
-    case 'payment_reminder': {
-      const amount = variables.amount || '0.00';
-      const dueDate = variables.dueDate || 'N/A';
-      return {
-        subject: `Payment Reminder - Due ${dueDate}`,
-        html: `<p>Dear ${name},</p><p>This is a friendly reminder that your payment of <strong>GHS ${amount}</strong> is due on <strong>${dueDate}</strong>.</p><p>Please contact the Financial Registrar to reconcile.</p><br/><p>Kind regards,<br/>KSJI Commandery No. 500</p>`,
-        text: `Dear ${name}, this is a reminder that payment of GHS ${amount} is due on ${dueDate}. Please contact the Financial Registrar. KSJI No. 500.`,
-      };
-    }
-
-    case 'general':
-    default:
-      return {
-        subject: typeof variables.subject === 'string' ? variables.subject : 'Notice from KSJI Commandery No. 500',
-        html: `<p>Dear ${name},</p><div>${variables.content || ''}</div><br/><p>Kind regards,<br/>KSJI Commandery No. 500</p>`,
-        text: `Dear ${name},\n\n${variables.content || ''}\n\nKind regards,\nKSJI Commandery No. 500`,
-      };
-  }
-}
+export type { TemplateId, TemplateVariables };
 
 // Send a single communication to one member — records it in the database
 export async function sendCommunication(payload: {
@@ -175,7 +57,7 @@ export async function sendCommunication(payload: {
     if (!member) {
       const { data: fetchedMember } = await supabase
         .from('members')
-        .select('id, title, first_name, other_names, surname, email, phone, mobile')
+        .select('id, title, first_name, other_names, surname, email, phone, mobile, degrees(degree_type)')
         .eq('id', payload.memberId)
         .single();
       member = fetchedMember;
@@ -185,20 +67,8 @@ export async function sendCommunication(payload: {
       return { success: false, error: 'Member not found' };
     }
 
-    const salutationName = getCanonicalFraternalSalutation(member);
-    const cleanMemberName = [member.first_name, member.other_names, member.surname].filter(Boolean).join(' ') || member.surname || 'Brother';
-    const fullMemberName = [member.title, member.first_name, member.other_names, member.surname].filter(Boolean).join(' ') || cleanMemberName;
-
-    const mergedVariables: TemplateVariables = {
-      memberName: salutationName,
-      salutation: salutationName,
-      cleanName: cleanMemberName,
-      fullName: fullMemberName,
-      firstName: member.first_name || cleanMemberName,
-      surname: member.surname || '',
-      title: member.title || 'Bro.',
-      ...(payload.variables || {}),
-    };
+    const mergedVariables = buildCanonicalTemplateVariables(member, payload.variables) as TemplateVariables;
+    const fullMemberName = String(mergedVariables.fullName || 'Brother');
 
     let payloadData: MessagePayload = {
       to: '',
@@ -218,7 +88,7 @@ export async function sendCommunication(payload: {
 
     // If template provided, render it if custom content was not supplied
     if (payload.templateId) {
-      const rendered = renderTemplate(payload.templateId, mergedVariables);
+      const rendered = renderMessageTemplate(payload.templateId, mergedVariables);
 
       if (!payload.htmlContent) {
         payloadData.html = rendered.html;
@@ -379,7 +249,7 @@ export async function sendBulkCommunications(payload: {
   const supabase = await createClient();
   const { data: memberRows } = await supabase
     .from('members')
-    .select('id, title, first_name, other_names, surname, email, phone, mobile, status, is_deceased')
+    .select('id, title, first_name, other_names, surname, email, phone, mobile, status, is_deceased, degrees(degree_type)')
     .in('id', payload.memberIds);
 
   const safeMembers = (memberRows || []).filter((m: any) => {
@@ -404,29 +274,15 @@ export async function sendBulkCommunications(payload: {
       const phone = member.phone || member.mobile || '';
       if (!phone.trim()) continue;
 
-      const salutationName = getCanonicalFraternalSalutation(member);
-      const cleanMemberName =
-        [member.first_name, member.other_names, member.surname].filter(Boolean).join(' ') ||
-        member.surname ||
-        'Brother';
-      const fullMemberName =
-        [member.title, member.first_name, member.other_names, member.surname].filter(Boolean).join(' ') ||
-        cleanMemberName;
-
-      const mergedVariables: TemplateVariables = {
-        memberName: salutationName,
-        salutation: salutationName,
-        cleanName: cleanMemberName,
-        fullName: fullMemberName,
-        firstName: member.first_name || cleanMemberName,
-        surname: member.surname || '',
-        title: member.title || 'Bro.',
-        ...(payload.variables?.[memberId] || {}),
-      };
+      const mergedVariables = buildCanonicalTemplateVariables(
+        member,
+        payload.variables?.[memberId]
+      ) as TemplateVariables;
+      const fullMemberName = String(mergedVariables.fullName || 'Brother');
 
       let resolvedBody = payload.smsBody || '';
       if (payload.templateId && !resolvedBody) {
-        resolvedBody = renderTemplate(payload.templateId, mergedVariables).text;
+        resolvedBody = renderMessageTemplate(payload.templateId, mergedVariables).text;
       }
       if (!resolvedBody && payload.textContent) {
         resolvedBody = payload.textContent;
@@ -478,7 +334,7 @@ export async function sendBulkCommunications(payload: {
         member: memberMap.get(memberId),
         type: 'sms',
         templateId: payload.templateId,
-        variables: payload.variables?.[memberId] || { memberName: '' },
+        variables: payload.variables?.[memberId],
         subject: payload.subject,
         htmlContent: payload.htmlContent,
         textContent: payload.textContent,
@@ -513,7 +369,7 @@ export async function sendBulkCommunications(payload: {
       member,
       type: payload.type,
       templateId: payload.templateId,
-      variables: payload.variables?.[memberId] || { memberName: '' },
+      variables: payload.variables?.[memberId],
       subject: payload.subject,
       htmlContent: payload.htmlContent,
       textContent: payload.textContent,
@@ -533,6 +389,159 @@ export async function sendBulkCommunications(payload: {
     failed,
     errors,
     rateLimitPerMinute: rateLimit,
+  };
+}
+
+/**
+ * Shared loader for meeting notice audience & venue resolution so both the live
+ * preview modal and production broadcast operate on identical recipients and data.
+ */
+async function resolveMeetingNoticeContext({
+  meetingId,
+  target = 'all_active',
+  meetingTime,
+  uniform,
+  specialNote,
+}: {
+  meetingId: string;
+  target?: 'all_active' | 'unconfirmed_only';
+  meetingTime?: string;
+  uniform?: string;
+  specialNote?: string;
+}) {
+  const admin = await createAdminClient();
+
+  const { data: meeting } = await admin
+    .from('meetings')
+    .select('*')
+    .eq('id', meetingId)
+    .single();
+
+  if (!meeting) {
+    throw new Error('Meeting not found');
+  }
+
+  const { data: allActive } = await admin
+    .from('members')
+    .select('id, title, first_name, other_names, surname, phone, mobile, email, status, is_deceased, degrees(degree_type)')
+    .eq('status', 'Active')
+    .order('surname');
+
+  let targetMembers = (allActive || []).filter((m: any) => {
+    if (isSystemMember(m) || m.is_deceased) return false;
+    const s = String(m.status || '').trim().toLowerCase();
+    return !['deceased', 'dismissed', 'transfer-out', 'transferred', 'system'].includes(s);
+  });
+
+  if (target === 'unconfirmed_only') {
+    const { data: checkIns } = await admin
+      .from('attendance')
+      .select('member_id')
+      .eq('meeting_id', meetingId);
+
+    const checkedInIds = new Set((checkIns || []).map((c: any) => c.member_id));
+    targetMembers = targetMembers.filter((m: any) => !checkedInIds.has(m.id));
+  }
+
+  const mDateStr = formatDisplayDate(meeting.date);
+  const mTimeStr = (meetingTime && meetingTime.trim()) || formatDisplayTime(meeting.date) || '';
+
+  const preset =
+    meeting.latitude && meeting.longitude
+      ? getMatchingVenuePreset(Number(meeting.latitude), Number(meeting.longitude))
+      : null;
+  const rawLoc = String(meeting.location_name || '').trim();
+  const cleanLoc = rawLoc && rawLoc.toLowerCase() !== 'commandery hall' ? rawLoc : '';
+  const venueName = preset ? preset.short_name : (cleanLoc || 'St. Bernadette School');
+  const venueAddress = preset ? preset.address : '';
+  const mapUrl =
+    meeting.latitude && meeting.longitude
+      ? `https://maps.google.com/?q=${meeting.latitude},${meeting.longitude}`
+      : '';
+
+  const variablesMap: Record<string, TemplateVariables> = {};
+  targetMembers.forEach((m: any) => {
+    variablesMap[m.id] = buildCanonicalTemplateVariables(m, {
+      meetingTitle: meeting.title,
+      meetingDate: mDateStr,
+      meetingTime: mTimeStr,
+      meetingLocation: venueName,
+      venueAddress,
+      mapUrl,
+      uniform: uniform || '',
+      note: specialNote || '',
+    }) as TemplateVariables;
+  });
+
+  return {
+    meeting,
+    targetMembers,
+    venueName,
+    venueAddress,
+    mapUrl,
+    variablesMap,
+  };
+}
+
+/**
+ * Fetches actual resolved target brothers and venue details for the MeetingNoticeModal
+ * live preview before any SMS or Email is enqueued.
+ */
+export async function previewMeetingNoticeRecipients({
+  meetingId,
+  target = 'all_active',
+  meetingTime,
+  uniform,
+  specialNote,
+}: {
+  meetingId: string;
+  target?: 'all_active' | 'unconfirmed_only';
+  meetingTime?: string;
+  uniform?: string;
+  specialNote?: string;
+}): Promise<{
+  totalTargetCount: number;
+  smsEligibleCount: number;
+  emailEligibleCount: number;
+  venueName: string;
+  mapUrl: string;
+  recipients: Array<{
+    id: string;
+    fullName: string;
+    phone: string | null;
+    email: string | null;
+    variables: TemplateVariables;
+  }>;
+}> {
+  const { targetMembers, venueName, mapUrl, variablesMap } =
+    await resolveMeetingNoticeContext({
+      meetingId,
+      target,
+      meetingTime,
+      uniform,
+      specialNote,
+    });
+
+  const smsEligibleCount = targetMembers.filter((m: any) =>
+    Boolean((m.phone || m.mobile) && String(m.phone || m.mobile).trim())
+  ).length;
+  const emailEligibleCount = targetMembers.filter((m: any) =>
+    Boolean(m.email && String(m.email).trim())
+  ).length;
+
+  return {
+    totalTargetCount: targetMembers.length,
+    smsEligibleCount,
+    emailEligibleCount,
+    venueName,
+    mapUrl,
+    recipients: targetMembers.slice(0, 60).map((m: any) => ({
+      id: m.id,
+      fullName: String(variablesMap[m.id]?.fullName || m.surname || 'Brother'),
+      phone: m.phone || m.mobile || null,
+      email: m.email || null,
+      variables: variablesMap[m.id],
+    })),
   };
 }
 
@@ -563,73 +572,17 @@ export async function broadcastMeetingNotice({
   queueTableMissing?: boolean;
   message: string;
 }> {
-  const admin = await createAdminClient();
-
-  // 1. Fetch meeting
-  const { data: meeting } = await admin
-    .from('meetings')
-    .select('*')
-    .eq('id', meetingId)
-    .single();
-
-  if (!meeting) {
-    throw new Error('Meeting not found');
-  }
-
-  // 2. Fetch target members
-  const { data: allActive } = await admin
-    .from('members')
-    .select('id, title, first_name, other_names, surname, phone, mobile, email, status, degrees(degree_type)')
-    .eq('status', 'Active')
-    .order('surname');
-
-  let targetMembers = (allActive || []).filter(m => !isSystemMember(m));
-
-  // If unconfirmed only, filter out members who already checked in
-  if (target === 'unconfirmed_only') {
-    const { data: checkIns } = await admin
-      .from('attendance')
-      .select('member_id')
-      .eq('meeting_id', meetingId);
-
-    const checkedInIds = new Set((checkIns || []).map(c => c.member_id));
-    targetMembers = targetMembers.filter(m => !checkedInIds.has(m.id));
-  }
+  const { meeting, targetMembers, variablesMap } = await resolveMeetingNoticeContext({
+    meetingId,
+    target,
+    meetingTime,
+    uniform,
+    specialNote,
+  });
 
   if (targetMembers.length === 0) {
     return { success: true, totalQueued: 0, message: 'No target members found for broadcast.' };
   }
-
-  const mDateStr = formatDisplayDate(meeting.date);
-  const mTimeStr = (meetingTime && meetingTime.trim()) || formatDisplayTime(meeting.date) || '';
-
-  // Match meeting coordinates against venue presets
-  const preset = (meeting.latitude && meeting.longitude)
-    ? getMatchingVenuePreset(Number(meeting.latitude), Number(meeting.longitude))
-    : null;
-  const rawLoc = String(meeting.location_name || '').trim();
-  const cleanLoc = rawLoc && rawLoc.toLowerCase() !== 'commandery hall' ? rawLoc : '';
-  const venueName = preset ? preset.short_name : (cleanLoc || 'St. Bernadette School');
-  const venueAddress = preset ? preset.address : '';
-  const mapUrl = (meeting.latitude && meeting.longitude)
-    ? `https://maps.google.com/?q=${meeting.latitude},${meeting.longitude}`
-    : '';
-
-  const variablesMap: Record<string, TemplateVariables> = {};
-  targetMembers.forEach(m => {
-    const salutation = getCanonicalFraternalSalutation(m);
-    variablesMap[m.id] = {
-      memberName: salutation,
-      meetingTitle: meeting.title,
-      meetingDate: mDateStr,
-      meetingTime: mTimeStr,
-      meetingLocation: venueName,
-      venueAddress: venueAddress,
-      mapUrl: mapUrl,
-      uniform: uniform || '',
-      note: specialNote || '',
-    };
-  });
 
   let totalQueued = 0;
   let smsBatchId: string | undefined;

@@ -13,8 +13,15 @@ import {
   ExemplificationTarget,
   SameDateExemplificationGroup,
 } from '@/lib/utils/fraternalMilestones';
-import { formatDisplayDate } from '@/lib/utils/ksji-logic';
+import {
+  formatDisplayDate,
+  buildCanonicalTemplateVariables,
+} from '@/lib/utils/ksji-logic';
+import { resolveRecipientMessage } from '@/lib/utils/messageTemplates';
 import SmsSegmentCalculator from '@/components/communications/SmsSegmentCalculator';
+import ResolvedMessagePreview, {
+  type PreviewRecipient,
+} from '@/components/communications/ResolvedMessagePreview';
 
 interface Props {
   data: MilestonesDashboardData;
@@ -321,6 +328,28 @@ export default function MilestonesClient({ data }: Props) {
       return;
     }
 
+    // Guard against unresolved placeholders before dispatch
+    const sampleRecipient = modalPreviewRecipients[0];
+    if (sampleRecipient) {
+      const checkRes = resolveRecipientMessage({
+        variables: sampleRecipient.variables,
+        customSubject: subject,
+        customSmsBody: smsBody,
+        customEmailText: emailBody,
+        customEmailHtml: milestoneEmailHtmlEnvelope,
+      });
+      const unresolved: string[] = [
+        ...(channel === 'sms' || channel === 'both' ? checkRes.unresolvedSmsTokens : []),
+        ...(channel === 'email' || channel === 'both' ? checkRes.unresolvedEmailTokens : []),
+      ];
+      if (unresolved.length > 0) {
+        alert(
+          `Cannot send: unresolved placeholder(s) detected (${Array.from(new Set(unresolved)).join(', ')}). Please fix them or inspect the True Resolved Message Preview below.`
+        );
+        return;
+      }
+    }
+
     setSending(true);
     setDispatchNotice(null);
     try {
@@ -373,6 +402,96 @@ export default function MilestonesClient({ data }: Props) {
       : modalMode === 'congratulate_jubilees'
       ? selectedJubileeIds.size
       : selectedBotIds.size;
+
+  const modalPreviewRecipients = useMemo<PreviewRecipient[]>(() => {
+    const toSalutationVars = (item: {
+      fullName: string;
+      displayTitle?: string;
+      degreeLabel?: string;
+    }) => {
+      const strippedName = item.fullName
+        .replace(/^(Bro\.|Brother|Noble Brother|Sir Kt\.|Rev\. Fr\.|Rev\.|Capt\.|Col\.|Maj\.|Lt\.)\s+/i, '')
+        .trim();
+      const titleHint =
+        item.displayTitle ||
+        (item.fullName.toLowerCase().startsWith('noble') ? 'Noble Brother' : 'Bro.');
+      return buildCanonicalTemplateVariables(
+        {
+          title: titleHint,
+          first_name: strippedName,
+          full_name: item.fullName,
+          highestDegree: item.degreeLabel,
+        },
+        {
+          // Use canonical display salutation cleanly
+          memberName: item.fullName.toLowerCase().startsWith('noble')
+            ? `Noble Brother ${strippedName}`
+            : /^(rev|capt|col|maj|lt|sir kt)/i.test(titleHint)
+            ? `${titleHint} ${strippedName}`
+            : `Brother ${strippedName}`,
+        }
+      );
+    };
+
+    if (modalMode === 'prompt_brothers') {
+      const seen = new Set<string>();
+      const out: PreviewRecipient[] = [];
+      for (const c of selectedCandidatesList) {
+        if (seen.has(c.memberId)) continue;
+        seen.add(c.memberId);
+        out.push({
+          id: c.memberId,
+          fullName: c.fullName,
+          phone: c.phone || null,
+          email: c.email || null,
+          variables: toSalutationVars({
+            fullName: c.fullName,
+            displayTitle: c.displayTitle,
+            degreeLabel: c.currentDegreeLabel,
+          }),
+        });
+      }
+      return out;
+    }
+
+    if (modalMode === 'congratulate_jubilees') {
+      return selectedJubileesList.map((j) => ({
+        id: j.memberId,
+        fullName: j.fullName,
+        phone: j.phone || null,
+        email: j.email || null,
+        variables: toSalutationVars({
+          fullName: j.fullName,
+          displayTitle: j.displayTitle,
+          degreeLabel: j.currentDegree,
+        }),
+      }));
+    }
+
+    if (modalMode === 'notify_bot') {
+      return data.botRecipients
+        .filter((b) => selectedBotIds.has(b.memberId))
+        .map((b) => ({
+          id: b.memberId,
+          fullName: b.fullName,
+          phone: b.phone || null,
+          email: b.email || null,
+          variables: toSalutationVars({ fullName: b.fullName }),
+        }));
+    }
+
+    return [];
+  }, [modalMode, selectedCandidatesList, selectedJubileesList, data.botRecipients, selectedBotIds]);
+
+  const milestoneEmailHtmlEnvelope = useMemo(
+    () => `<div style="font-family: Arial, sans-serif; line-height: 1.6; color: #1e293b; max-width: 620px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 10px;">
+        <h2 style="color: #0A1628; border-bottom: 2px solid #C9A84C; padding-bottom: 8px; margin-top: 0;">${subject}</h2>
+        <div style="white-space: pre-line;">${emailBody}</div>
+        <hr style="margin: 24px 0; border: none; border-top: 1px solid #e2e8f0;" />
+        <p style="font-size: 11.5px; color: #64748b;">Issued by KSJI St. Margaret-Mary Commandery #500 Secretariat</p>
+      </div>`,
+    [subject, emailBody]
+  );
 
   return (
     <div style={{ display: 'grid', gap: 22 }}>
@@ -1178,6 +1297,18 @@ export default function MilestonesClient({ data }: Props) {
                   />
                 </div>
               )}
+
+              {/* True Resolved Message Preview */}
+              <ResolvedMessagePreview
+                recipients={modalPreviewRecipients}
+                channel={channel}
+                customSubject={subject}
+                customSmsBody={smsBody}
+                customEmailText={emailBody}
+                customEmailHtml={milestoneEmailHtmlEnvelope}
+                title="True Resolved Recipient Preview"
+                compact={true}
+              />
 
               {dispatchNotice && (
                 <div

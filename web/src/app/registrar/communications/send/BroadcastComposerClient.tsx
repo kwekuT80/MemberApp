@@ -3,9 +3,15 @@
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { KSJI_COMMANDERY_COMMITTEES, CommitteeDefinition } from '@/lib/constants/committees';
-import { getCanonicalFraternalSalutation } from '@/lib/utils/ksji-logic';
+import {
+  buildCanonicalTemplateVariables,
+} from '@/lib/utils/ksji-logic';
+import { resolveRecipientMessage } from '@/lib/utils/messageTemplates';
 import { analyzeSmsText } from '@/lib/utils/smsCalculator';
 import SmsSegmentCalculator from '@/components/communications/SmsSegmentCalculator';
+import ResolvedMessagePreview, {
+  type PreviewRecipient,
+} from '@/components/communications/ResolvedMessagePreview';
 import { EnrichedBroadcastMember } from './page';
 
 interface Props {
@@ -150,6 +156,37 @@ export default function BroadcastComposerClient({ members }: Props) {
     if (field === 'sms') setSmsBody((b) => `${b} ${tag}`);
   };
 
+  // Canonical variable map shared identically by Live Preview and Server Dispatch
+  const canonicalVariablesMap = useMemo(() => {
+    const map: Record<string, Record<string, any>> = {};
+    targetMembers.forEach((m) => {
+      map[m.id] = buildCanonicalTemplateVariables(m);
+    });
+    return map;
+  }, [targetMembers]);
+
+  const previewRecipients = useMemo<PreviewRecipient[]>(() => {
+    return targetMembers.slice(0, 80).map((m) => ({
+      id: m.id,
+      fullName: m.fullName,
+      phone: m.phone || null,
+      email: m.email || null,
+      variables: canonicalVariablesMap[m.id] || {},
+    }));
+  }, [targetMembers, canonicalVariablesMap]);
+
+  const emailHtmlEnvelope = useMemo(
+    () => `<div style="font-family: sans-serif; line-height: 1.6; color: #1e293b;">
+              <h2 style="color: #0A1628; border-bottom: 2px solid #C9A84C; padding-bottom: 8px;">${subject}</h2>
+              <p>${emailBody.replace(/\n/g, '<br/>')}</p>
+              <hr style="margin: 24px 0; border: none; border-top: 1px solid #e2e8f0;" />
+              <p style="font-size: 11px; color: #64748b;">
+                Official message dispatched by KSJI St. Margaret-Mary Commandery #500 Secretariat.
+              </p>
+            </div>`,
+    [subject, emailBody]
+  );
+
   // Submit broadcast
   const handleDispatch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -179,6 +216,28 @@ export default function BroadcastComposerClient({ members }: Props) {
       return;
     }
 
+    // Verify no unresolved {tag} or [Placeholder] tokens remain before dispatch
+    const samplePreview = previewRecipients[0];
+    if (samplePreview) {
+      const checkRes = resolveRecipientMessage({
+        variables: samplePreview.variables,
+        customSubject: subject,
+        customSmsBody: smsBody,
+        customEmailText: emailBody,
+        customEmailHtml: emailHtmlEnvelope,
+      });
+      const unresolved: string[] = [
+        ...(wantsSms ? checkRes.unresolvedSmsTokens : []),
+        ...(wantsEmail ? checkRes.unresolvedEmailTokens : []),
+      ];
+      if (unresolved.length > 0) {
+        alert(
+          `Cannot send: unresolved placeholder(s) found (${Array.from(new Set(unresolved)).join(', ')}). Please fix them in your message or check the True Resolved Preview below.`
+        );
+        return;
+      }
+    }
+
     const confirmMsg =
       `📢 CONFIRM BROADCAST DISPATCH:\n\n` +
       `• Target Audience: ${segment.toUpperCase()} (${targetMembers.length} brothers total)\n` +
@@ -193,23 +252,7 @@ export default function BroadcastComposerClient({ members }: Props) {
     setDispatchResult(null);
 
     try {
-      // Create variable substitutions for each member
-      const variablesMap: Record<string, any> = {};
-      targetMembers.forEach((m) => {
-        const salutation = getCanonicalFraternalSalutation(m);
-        const cleanName = [m.firstName, m.otherNames, m.surname].filter(Boolean).join(' ') || m.fullName;
-        variablesMap[m.id] = {
-          memberName: salutation,
-          salutation,
-          cleanName,
-          fullName: m.fullName,
-          firstName: m.firstName || cleanName,
-          surname: m.surname || '',
-          title: m.title || 'Bro.',
-          degree: m.highestDegree,
-          balance: `GHS ${m.outstandingBalance.toFixed(2)}`,
-        };
-      });
+      const variablesMap = canonicalVariablesMap;
 
       let totalSent = 0;
       let totalFailed = 0;
@@ -226,14 +269,7 @@ export default function BroadcastComposerClient({ members }: Props) {
             type: 'email',
             templateId: 'general',
             subject,
-            htmlContent: `<div style="font-family: sans-serif; line-height: 1.6; color: #1e293b;">
-              <h2 style="color: #0A1628; border-bottom: 2px solid #C9A84C; padding-bottom: 8px;">${subject}</h2>
-              <p>${emailBody.replace(/\n/g, '<br/>')}</p>
-              <hr style="margin: 24px 0; border: none; border-top: 1px solid #e2e8f0;" />
-              <p style="font-size: 11px; color: #64748b;">
-                Official message dispatched by KSJI St. Margaret-Mary Commandery #500 Secretariat.
-              </p>
-            </div>`,
+            htmlContent: emailHtmlEnvelope,
             textContent: emailBody,
             variables: variablesMap,
           }),
@@ -857,93 +893,16 @@ export default function BroadcastComposerClient({ members }: Props) {
             </div>
           </div>
 
-          {/* Live Preview Card */}
-          <div className="card" style={{ background: '#ffffff', display: 'grid', gap: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h4 style={{ margin: 0, fontSize: 14, color: 'var(--navy)', fontWeight: 800 }}>
-                📱 Live Recipient Preview Sample
-              </h4>
-              <span style={{ fontSize: 11, color: '#64748b' }}>
-                Sample Brother: {targetMembers[0]?.fullName || 'Brother Knight'}
-              </span>
-            </div>
-
-            {(() => {
-              const sampleMember = targetMembers[0];
-              const sampleSalutation = sampleMember ? getCanonicalFraternalSalutation(sampleMember) : 'Brother John Doe';
-              const sampleCleanName = sampleMember ? ([sampleMember.firstName, sampleMember.otherNames, sampleMember.surname].filter(Boolean).join(' ') || sampleMember.fullName) : 'John Doe';
-              const sampleFullName = sampleMember?.fullName || 'Bro. John Doe';
-              const sampleFirstName = sampleMember?.firstName || 'Brother';
-              const sampleDegree = sampleMember?.highestDegree || 'Knight (1st Degree)';
-              const sampleBalance = `GHS ${(sampleMember?.outstandingBalance || 0).toFixed(2)}`;
-
-              const renderPreview = (text: string) => {
-                return text
-                  .replace(/{memberName}/gi, sampleSalutation)
-                  .replace(/{salutation}/gi, sampleSalutation)
-                  .replace(/{cleanName}/gi, sampleCleanName)
-                  .replace(/{fullName}/gi, sampleFullName)
-                  .replace(/{firstName}/gi, sampleFirstName)
-                  .replace(/{degree}/gi, sampleDegree)
-                  .replace(/{balance}/gi, sampleBalance)
-                  .replace(/Dear\s+Brother\s+Brother\s+/gi, 'Dear Brother ')
-                  .replace(/Dear\s+Brother\s+Bro\.\s+/gi, 'Dear Brother ')
-                  .replace(/Dear\s+Brother\s+Noble\s+Brother\s+/gi, 'Dear Noble Brother ')
-                  .replace(/Worthy\s+Brother\s+Noble\s+Brother\s+/gi, 'Worthy Noble Brother ')
-                  .replace(/Worthy\s+Brother\s+Brother\s+/gi, 'Worthy Brother ')
-                  .replace(/Worthy\s+Brother\s+Bro\.\s+/gi, 'Worthy Brother ');
-              };
-
-              return (
-                <div style={{ display: 'grid', gridTemplateColumns: channel === 'both' ? '1fr 1fr' : '1fr', gap: 14 }}>
-                  {/* SMS Sample */}
-                  {(channel === 'sms' || channel === 'both') && (
-                    <div style={{ background: '#f1f5f9', padding: 14, borderRadius: 12, border: '1px solid #cbd5e1' }}>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', marginBottom: 6 }}>SMS Preview</div>
-                      <div
-                        style={{
-                          background: '#ffffff',
-                          padding: 12,
-                          borderRadius: 10,
-                          boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
-                          fontSize: 12,
-                          color: '#0f172a',
-                          lineHeight: 1.4,
-                          borderLeft: '4px solid #059669',
-                        }}
-                      >
-                        {renderPreview(smsBody)}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Email Sample */}
-                  {(channel === 'email' || channel === 'both') && (
-                    <div style={{ background: '#f8fafc', padding: 14, borderRadius: 12, border: '1px solid #cbd5e1' }}>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', marginBottom: 6 }}>Email Preview</div>
-                      <div
-                        style={{
-                          background: '#ffffff',
-                          padding: 12,
-                          borderRadius: 10,
-                          boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
-                          fontSize: 12,
-                          color: '#0f172a',
-                          lineHeight: 1.5,
-                          borderLeft: '4px solid #1d4ed8',
-                        }}
-                      >
-                        <div style={{ fontWeight: 800, color: 'var(--navy)', marginBottom: 6 }}>{renderPreview(subject)}</div>
-                        <div style={{ whiteSpace: 'pre-line' }}>
-                          {renderPreview(emailBody)}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-          </div>
+          {/* True Resolved Recipient Preview */}
+          <ResolvedMessagePreview
+            recipients={previewRecipients}
+            channel={channel}
+            customSubject={subject}
+            customSmsBody={smsBody}
+            customEmailText={emailBody}
+            customEmailHtml={emailHtmlEnvelope}
+            title="True Resolved Broadcast Preview"
+          />
 
         </div>
       </form>

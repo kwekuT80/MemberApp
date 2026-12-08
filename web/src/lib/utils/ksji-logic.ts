@@ -1779,7 +1779,98 @@ export function getCanonicalFraternalSalutation(member: {
 }
 
 /**
- * Resolves template tags/placeholders like {memberName}, {degree}, {balance}, {fullName}, {firstName}, {title}
+ * Builds the canonical variable dictionary for any member so both UI previews
+ * and server-side email/SMS dispatchers resolve placeholders identically.
+ */
+export function buildCanonicalTemplateVariables(
+  member: {
+    title?: string | null;
+    first_name?: string | null;
+    firstName?: string | null;
+    other_names?: string | null;
+    otherNames?: string | null;
+    surname?: string | null;
+    full_name?: string | null;
+    fullName?: string | null;
+    isNoble?: boolean;
+    degrees?: Array<{ degree_type?: string | null }> | null;
+    highestDegree?: string | null;
+    outstandingBalance?: number | string | null;
+    outstanding_balance?: number | string | null;
+    total_assessed?: number | string | null;
+    total_paid?: number | string | null;
+  },
+  overrides?: Record<string, string | number | undefined | null>
+): Record<string, string | number | undefined | null> {
+  const fName = (member.first_name ?? member.firstName ?? '').trim();
+  const oName = (member.other_names ?? member.otherNames ?? '').trim();
+  const sName = (member.surname ?? '').trim();
+  const salutationName = getCanonicalFraternalSalutation({
+    ...member,
+    highestDegree: member.highestDegree || undefined,
+  });
+
+  const cleanMemberName =
+    [fName, oName, sName].filter(Boolean).join(' ') ||
+    (member.full_name ?? member.fullName ?? '').trim() ||
+    sName ||
+    'Brother';
+
+  const fullMemberName =
+    [member.title, fName, oName, sName].filter(Boolean).join(' ') ||
+    (member.full_name ?? member.fullName ?? '').trim() ||
+    cleanMemberName;
+
+  const computedDegree =
+    member.highestDegree ||
+    (member.degrees && member.degrees.length > 0
+      ? getMemberHighestDegree(member.degrees)
+      : undefined);
+
+  const rawBal = member.outstanding_balance ?? member.outstandingBalance;
+  const formattedBal =
+    rawBal !== undefined && rawBal !== null && rawBal !== ''
+      ? `GHS ${Number(rawBal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      : undefined;
+
+  const base: Record<string, string | number | undefined | null> = {
+    memberName: salutationName,
+    salutation: salutationName,
+    cleanName: cleanMemberName,
+    fullName: fullMemberName,
+    firstName: fName || cleanMemberName,
+    surname: sName,
+    title: member.title || 'Bro.',
+    ...(computedDegree ? { degree: computedDegree } : {}),
+    ...(formattedBal !== undefined ? { balance: formattedBal } : {}),
+    ...(member.total_assessed !== undefined && member.total_assessed !== null
+      ? { assessed: member.total_assessed }
+      : {}),
+    ...(member.total_paid !== undefined && member.total_paid !== null
+      ? { paid: member.total_paid }
+      : {}),
+  };
+
+  if (overrides) {
+    const protectedNonEmptyKeys = new Set([
+      'memberName',
+      'salutation',
+      'cleanName',
+      'fullName',
+      'firstName',
+    ]);
+    for (const [k, v] of Object.entries(overrides)) {
+      if (v === undefined || v === null) continue;
+      if (protectedNonEmptyKeys.has(k) && String(v).trim() === '') continue;
+      base[k] = v;
+    }
+  }
+
+  return base;
+}
+
+/**
+ * Resolves template tags/placeholders like {memberName}, {{memberName}}, { memberName }, {degree}, {balance}
  * with case-insensitive matching and duplicate title cleanup (e.g. "Dear Brother Bro. John" -> "Dear Brother John").
  */
 export function interpolateTemplateVariables(
@@ -1787,7 +1878,7 @@ export function interpolateTemplateVariables(
   variables: Record<string, any>
 ): string {
   if (!content) return '';
-  let result = content.replace(/\{(\w+)\}/g, (match, key) => {
+  let result = content.replace(/\{\{?\s*(\w+)\s*\}?\}/g, (match, key) => {
     if (variables[key] !== undefined && variables[key] !== null) {
       return String(variables[key]);
     }
@@ -1808,5 +1899,32 @@ export function interpolateTemplateVariables(
   result = result.replace(/Worthy\s+Brother\s+Bro\.\s+/gi, 'Worthy Brother ');
 
   return result;
+}
+
+/**
+ * Scans rendered SMS or Email text/HTML for any leftover unresolved template tokens
+ * (e.g. {memberName}, {{balance}}, [Brother Name], [Name]) so senders can verify before dispatching.
+ */
+export function findUnresolvedPlaceholders(text: string): string[] {
+  if (!text) return [];
+  // Strip style/script blocks in HTML so CSS declarations are never misclassified as placeholders
+  const stripped = text
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ');
+
+  const found = new Set<string>();
+  const braceMatches = stripped.match(/\{\{?\s*\w+\s*\}?\}/g) || [];
+  for (const m of braceMatches) {
+    found.add(m.trim());
+  }
+
+  const bracketPlaceholders = stripped.match(
+    /\[(Brother Name|Member Name|Name|First Name|Surname|Degree|Balance|Amount|Date|Time|Venue|Location)\]/gi
+  ) || [];
+  for (const m of bracketPlaceholders) {
+    found.add(m.trim());
+  }
+
+  return Array.from(found);
 }
 

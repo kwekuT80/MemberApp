@@ -1,10 +1,17 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { broadcastMeetingNotice } from '@/services/communicationService';
+import {
+  broadcastMeetingNotice,
+  previewMeetingNoticeRecipients,
+} from '@/services/communicationService';
 import { formatDisplayDate, formatDisplayTime, getMatchingVenuePreset } from '@/lib/utils/ksji-logic';
+import { resolveRecipientMessage } from '@/lib/utils/messageTemplates';
 import SmsSegmentCalculator from '@/components/communications/SmsSegmentCalculator';
+import ResolvedMessagePreview, {
+  type PreviewRecipient,
+} from '@/components/communications/ResolvedMessagePreview';
 
 interface MeetingNoticeModalProps {
   isOpen: boolean;
@@ -30,6 +37,14 @@ export default function MeetingNoticeModal({
   const [specialNote, setSpecialNote] = useState('Brothers are kindly requested to be punctual.');
   const [sending, setSending] = useState(false);
   const [drainStatus, setDrainStatus] = useState<string | null>(null);
+  const [previewData, setPreviewData] = useState<{
+    totalTargetCount: number;
+    smsEligibleCount: number;
+    emailEligibleCount: number;
+    venueName: string;
+    recipients: PreviewRecipient[];
+  } | null>(null);
+  const [loadingPreview, setLoadingPreview] = useState(false);
   const [result, setResult] = useState<{
     success: boolean;
     message: string;
@@ -54,9 +69,47 @@ export default function MeetingNoticeModal({
     }
   }, [isOpen, initialTarget]);
 
+  useEffect(() => {
+    let active = true;
+    if (!isOpen || !meeting?.id) return;
+
+    setLoadingPreview(true);
+    previewMeetingNoticeRecipients({
+      meetingId: meeting.id,
+      target,
+    })
+      .then((res) => {
+        if (active) setPreviewData(res);
+      })
+      .catch(() => {
+        if (active) setPreviewData(null);
+      })
+      .finally(() => {
+        if (active) setLoadingPreview(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isOpen, meeting?.id, target]);
+
+  const livePreviewRecipients = useMemo<PreviewRecipient[]>(() => {
+    if (!previewData?.recipients) return [];
+    return previewData.recipients.map((r) => ({
+      ...r,
+      variables: {
+        ...r.variables,
+        meetingTime: time.trim() || r.variables.meetingTime || '',
+        uniform: uniform.trim(),
+        note: specialNote.trim(),
+      },
+    }));
+  }, [previewData, time, uniform, specialNote]);
+
   if (!isOpen || !meeting) return null;
 
-  const recipientCount = target === 'all_active' ? activeCount : unconfirmedCount;
+  const recipientCount =
+    previewData?.totalTargetCount ?? (target === 'all_active' ? activeCount : unconfirmedCount);
   const estimatedSmsMinutes = Math.ceil(recipientCount * 0.5); // 30 seconds per message (2 SMS/min)
 
   const venuePreset = (meeting?.latitude && meeting?.longitude)
@@ -65,11 +118,27 @@ export default function MeetingNoticeModal({
   const rawLocationName = String(meeting?.location_name || '').trim();
   const cleanLocationName =
     rawLocationName && rawLocationName.toLowerCase() !== 'commandery hall' ? rawLocationName : '';
-  const displayVenueName = venuePreset
-    ? venuePreset.short_name
-    : (cleanLocationName || 'St. Bernadette School');
+  const displayVenueName =
+    previewData?.venueName ||
+    (venuePreset ? venuePreset.short_name : cleanLocationName || 'St. Bernadette School');
 
-  const sampleSmsText = `KSJI Notice: Dear Bro. Nii Armah Tagoe, you are invited to ${meeting.title} on ${formatDisplayDate(meeting.date)}${time ? ` at ${time}` : ''} at ${displayVenueName}.${uniform ? ` Uniform: ${uniform}.` : ''}${specialNote ? ` Note: ${specialNote}` : ''}\nFraternally, KSJI 500.`;
+  const firstResolvedSms = livePreviewRecipients[0]
+    ? resolveRecipientMessage({
+        variables: livePreviewRecipients[0].variables,
+        templateId: 'meeting_notice',
+      }).smsText
+    : resolveRecipientMessage({
+        variables: {
+          memberName: 'Brother',
+          meetingTitle: meeting.title,
+          meetingDate: formatDisplayDate(meeting.date),
+          meetingTime: time.trim(),
+          meetingLocation: displayVenueName,
+          uniform: uniform.trim(),
+          note: specialNote.trim(),
+        },
+        templateId: 'meeting_notice',
+      }).smsText;
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -407,32 +476,21 @@ export default function MeetingNoticeModal({
           {/* Live SMS Segment & Cost Estimator */}
           {(channel === 'sms' || channel === 'both') && (
             <SmsSegmentCalculator
-              text={sampleSmsText}
-              recipientCount={recipientCount}
+              text={firstResolvedSms}
+              recipientCount={previewData?.smsEligibleCount ?? recipientCount}
               compact={true}
             />
           )}
 
-          {/* Live Preview Snippet */}
-          <div
-            style={{
-              padding: 12,
-              borderRadius: 8,
-              background: '#f8fafc',
-              border: '1px dashed #cbd5e1',
-              fontSize: 12,
-              color: '#334155',
-            }}
-          >
-            <div style={{ fontWeight: 700, color: '#64748b', textTransform: 'uppercase', fontSize: 10, marginBottom: 4 }}>
-              Preview Snippet (SMS / Email)
-            </div>
-            <div>
-              &ldquo;KSJI Notice: Dear [Brother Name], you are invited to {meeting.title} on {formatDisplayDate(meeting.date)}{time ? ` at ${time}` : ''} at {displayVenueName}.
-              {uniform ? ` Uniform: ${uniform}.` : ''}
-              {specialNote ? ` Note: ${specialNote}` : ''} Fraternally, KSJI 500.&rdquo;
-            </div>
-          </div>
+          {/* True Resolved Recipient Message Preview */}
+          <ResolvedMessagePreview
+            recipients={livePreviewRecipients}
+            channel={channel}
+            templateId="meeting_notice"
+            loading={loadingPreview}
+            title="True Resolved Meeting Notice Preview"
+            compact={true}
+          />
 
           {/* Result Banner */}
           {result && (
