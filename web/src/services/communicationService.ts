@@ -96,7 +96,11 @@ function renderTemplate(
       const title = variables.meetingTitle || 'Commandery Monthly Meeting';
       const date = variables.meetingDate || 'Upcoming Meeting';
       const time = variables.meetingTime ? `${variables.meetingTime}` : '';
-      const location = variables.meetingLocation || 'Commandery Hall';
+      const location =
+        variables.meetingLocation &&
+        String(variables.meetingLocation).trim().toLowerCase() !== 'commandery hall'
+          ? variables.meetingLocation
+          : 'St. Bernadette School';
       const dateTimeStr = time ? `${date} at ${time}` : date;
       const uniform = variables.uniform ? `\nUniform: ${variables.uniform}.` : '';
       const specialNote = variables.note ? `\nNote: ${variables.note}` : '';
@@ -603,7 +607,9 @@ export async function broadcastMeetingNotice({
   const preset = (meeting.latitude && meeting.longitude)
     ? getMatchingVenuePreset(Number(meeting.latitude), Number(meeting.longitude))
     : null;
-  const venueName = preset ? preset.name : (meeting.location_name || 'Commandery Hall');
+  const rawLoc = String(meeting.location_name || '').trim();
+  const cleanLoc = rawLoc && rawLoc.toLowerCase() !== 'commandery hall' ? rawLoc : '';
+  const venueName = preset ? preset.short_name : (cleanLoc || 'St. Bernadette School');
   const venueAddress = preset ? preset.address : '';
   const mapUrl = (meeting.latitude && meeting.longitude)
     ? `https://maps.google.com/?q=${meeting.latitude},${meeting.longitude}`

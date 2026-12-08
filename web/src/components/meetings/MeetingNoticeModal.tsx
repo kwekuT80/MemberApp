@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { broadcastMeetingNotice } from '@/services/communicationService';
-import { formatDisplayDate, formatDisplayTime } from '@/lib/utils/ksji-logic';
+import { formatDisplayDate, formatDisplayTime, getMatchingVenuePreset } from '@/lib/utils/ksji-logic';
 import SmsSegmentCalculator from '@/components/communications/SmsSegmentCalculator';
 
 interface MeetingNoticeModalProps {
@@ -58,7 +58,18 @@ export default function MeetingNoticeModal({
 
   const recipientCount = target === 'all_active' ? activeCount : unconfirmedCount;
   const estimatedSmsMinutes = Math.ceil(recipientCount * 0.5); // 30 seconds per message (2 SMS/min)
-  const sampleSmsText = `KSJI Notice: Dear Bro. Nii Armah Tagoe, you are invited to ${meeting.title} on ${formatDisplayDate(meeting.date)}${time ? ` at ${time}` : ''} at ${meeting.location_name || 'Commandery Hall'}.${uniform ? ` Uniform: ${uniform}.` : ''}${specialNote ? ` Note: ${specialNote}` : ''}\nFraternally, KSJI 500.`;
+
+  const venuePreset = (meeting?.latitude && meeting?.longitude)
+    ? getMatchingVenuePreset(Number(meeting.latitude), Number(meeting.longitude))
+    : null;
+  const rawLocationName = String(meeting?.location_name || '').trim();
+  const cleanLocationName =
+    rawLocationName && rawLocationName.toLowerCase() !== 'commandery hall' ? rawLocationName : '';
+  const displayVenueName = venuePreset
+    ? venuePreset.short_name
+    : (cleanLocationName || 'St. Bernadette School');
+
+  const sampleSmsText = `KSJI Notice: Dear Bro. Nii Armah Tagoe, you are invited to ${meeting.title} on ${formatDisplayDate(meeting.date)}${time ? ` at ${time}` : ''} at ${displayVenueName}.${uniform ? ` Uniform: ${uniform}.` : ''}${specialNote ? ` Note: ${specialNote}` : ''}\nFraternally, KSJI 500.`;
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -417,7 +428,7 @@ export default function MeetingNoticeModal({
               Preview Snippet (SMS / Email)
             </div>
             <div>
-              &ldquo;KSJI Notice: Dear [Brother Name], you are invited to {meeting.title} on {formatDisplayDate(meeting.date)}{time ? ` at ${time}` : ''} at {meeting.location_name || 'Commandery Hall'}.
+              &ldquo;KSJI Notice: Dear [Brother Name], you are invited to {meeting.title} on {formatDisplayDate(meeting.date)}{time ? ` at ${time}` : ''} at {displayVenueName}.
               {uniform ? ` Uniform: ${uniform}.` : ''}
               {specialNote ? ` Note: ${specialNote}` : ''} Fraternally, KSJI 500.&rdquo;
             </div>
