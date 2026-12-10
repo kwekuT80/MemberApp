@@ -58,6 +58,194 @@ export async function getAllWelfareContributions() {
   );
 }
 
+function isMissingOpeningBalanceTableError(err: any): boolean {
+  const code = String(err?.code || '');
+  const msg = String(err?.message || '').toLowerCase();
+  return (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    msg.includes('welfare_opening_balances') && (msg.includes('does not exist') || msg.includes('schema cache'))
+  );
+}
+
+/**
+ * Fetches all pre-2022 brought-forward welfare opening arrears keyed by member_id.
+ * Gracefully degrades to empty map if the SQL migration has not yet been applied.
+ */
+async function fetchWelfareOpeningBalancesMap(supabase: any): Promise<{
+  map: Map<string, { openingArrears: number; notes: string | null }>;
+  tableMissing: boolean;
+}> {
+  try {
+    const { data, error } = await supabase
+      .from('welfare_opening_balances')
+      .select('member_id, opening_arrears, notes');
+
+    if (error) {
+      if (isMissingOpeningBalanceTableError(error)) {
+        return { map: new Map(), tableMissing: true };
+      }
+      console.error('Error loading welfare_opening_balances:', error);
+      return { map: new Map(), tableMissing: false };
+    }
+
+    const map = new Map<string, { openingArrears: number; notes: string | null }>();
+    (data || []).forEach((row: any) => {
+      if (row.member_id) {
+        map.set(row.member_id, {
+          openingArrears: Math.max(0, Number(row.opening_arrears) || 0),
+          notes: row.notes || null,
+        });
+      }
+    });
+    return { map, tableMissing: false };
+  } catch (err) {
+    if (isMissingOpeningBalanceTableError(err)) {
+      return { map: new Map(), tableMissing: true };
+    }
+    return { map: new Map(), tableMissing: false };
+  }
+}
+
+export async function upsertWelfareOpeningBalance(payload: {
+  memberId: string;
+  openingArrears: number;
+  notes?: string;
+}): Promise<{ success: boolean; error?: string; tableMissing?: boolean }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { success: false, error: 'Not authenticated.' };
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('role, email')
+    .eq('id', user.id)
+    .single();
+
+  if (!profile || !['super_admin', 'welfare_treasurer', 'registrar', 'financial_registrar'].includes(profile.role)) {
+    return { success: false, error: 'Only a Super Admin, Registrar, Financial Registrar, or Welfare Treasurer may edit pre-2022 opening arrears.' };
+  }
+
+  const sanitizedAmount = Math.max(0, Number(payload.openingArrears) || 0);
+
+  const { data: existing, error: fetchErr } = await supabase
+    .from('welfare_opening_balances')
+    .select('*')
+    .eq('member_id', payload.memberId)
+    .maybeSingle();
+
+  if (fetchErr && isMissingOpeningBalanceTableError(fetchErr)) {
+    return {
+      success: false,
+      tableMissing: true,
+      error: 'The welfare_opening_balances table has not been created yet. Run the SQL migration shown on this page in Supabase SQL Editor first.',
+    };
+  }
+
+  const { error } = await supabase
+    .from('welfare_opening_balances')
+    .upsert(
+      {
+        member_id: payload.memberId,
+        opening_arrears: sanitizedAmount,
+        as_of_year: 2022,
+        notes: payload.notes?.trim() || null,
+        updated_by: user.id,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'member_id' }
+    );
+
+  if (error) {
+    if (isMissingOpeningBalanceTableError(error)) {
+      return {
+        success: false,
+        tableMissing: true,
+        error: 'The welfare_opening_balances table has not been created yet. Run the SQL migration shown on this page in Supabase SQL Editor first.',
+      };
+    }
+    return { success: false, error: error.message || 'Failed to save opening balance.' };
+  }
+
+  await logWelfareAudit({
+    action: 'opening_balance_change',
+    entityType: 'welfare_opening_balance',
+    entityId: payload.memberId,
+    memberId: payload.memberId,
+    oldValues: existing
+      ? { opening_arrears: existing.opening_arrears, notes: existing.notes }
+      : { opening_arrears: 0, notes: null },
+    newValues: {
+      opening_arrears: sanitizedAmount,
+      notes: payload.notes?.trim() || null,
+      updated_by_email: profile.email,
+    },
+  });
+
+  return { success: true };
+}
+
+export async function bulkUpsertWelfareOpeningBalances(
+  entries: Array<{ memberId: string; openingArrears: number; notes?: string }>
+): Promise<{ success: boolean; savedCount: number; error?: string; tableMissing?: boolean }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { success: false, savedCount: 0, error: 'Not authenticated.' };
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('role, email')
+    .eq('id', user.id)
+    .single();
+
+  if (!profile || !['super_admin', 'welfare_treasurer', 'registrar', 'financial_registrar'].includes(profile.role)) {
+    return { success: false, savedCount: 0, error: 'Insufficient permissions.' };
+  }
+
+  if (!entries || entries.length === 0) {
+    return { success: true, savedCount: 0 };
+  }
+
+  const nowIso = new Date().toISOString();
+  const rows = entries.map((e) => ({
+    member_id: e.memberId,
+    opening_arrears: Math.max(0, Number(e.openingArrears) || 0),
+    as_of_year: 2022,
+    notes: e.notes?.trim() || null,
+    updated_by: user.id,
+    updated_at: nowIso,
+  }));
+
+  const { error } = await supabase
+    .from('welfare_opening_balances')
+    .upsert(rows, { onConflict: 'member_id' });
+
+  if (error) {
+    if (isMissingOpeningBalanceTableError(error)) {
+      return {
+        success: false,
+        savedCount: 0,
+        tableMissing: true,
+        error: 'The welfare_opening_balances table has not been created yet. Run the SQL migration first.',
+      };
+    }
+    return { success: false, savedCount: 0, error: error.message || 'Bulk upsert failed.' };
+  }
+
+  await logWelfareAudit({
+    action: 'opening_balance_change',
+    entityType: 'welfare_opening_balance',
+    entityId: 'bulk_import',
+    newValues: {
+      count: rows.length,
+      updated_by_email: profile.email,
+      total_opening_arrears: rows.reduce((s, r) => s + r.opening_arrears, 0),
+    },
+  });
+
+  return { success: true, savedCount: rows.length };
+}
+
 // 1. Get Welfare Fund Summary Metrics
 export async function getWelfareSummary(): Promise<WelfareSummary> {
   const supabase = await createClient();
@@ -142,9 +330,10 @@ export async function getWelfareSummary(): Promise<WelfareSummary> {
 
   // Calculate cumulative arrears for active vs inactive standing using member-specific join dates, earliest ledger appearances & rates
   const currentMonth = new Date().getMonth() + 1;
-  const { data: ratesData } = await supabase
-    .from('welfare_contribution_rates')
-    .select('year, monthly_rate');
+  const [{ data: ratesData }, { map: openingBalancesMap }] = await Promise.all([
+    supabase.from('welfare_contribution_rates').select('year, monthly_rate'),
+    fetchWelfareOpeningBalancesMap(supabase),
+  ]);
   const ratesMap = new Map<number, number>(
     (ratesData || []).map((r: any) => [r.year, Number(r.monthly_rate)])
   );
@@ -183,6 +372,7 @@ export async function getWelfareSummary(): Promise<WelfareSummary> {
     const totalPaid = memberContribMap.get(m.id) || 0;
     const currentPaid = currentYearContribMap.get(m.id) || 0;
     const earliestContrib = earliestContribMap.get(m.id) || null;
+    const openingPre2022Arrears = openingBalancesMap.get(m.id)?.openingArrears || 0;
     const { expectedCumulative, expectedCurrentYear, isSeniorExempt } = calculateExpectedWelfare({
       member: m,
       earliestContribution: earliestContrib,
@@ -191,6 +381,7 @@ export async function getWelfareSummary(): Promise<WelfareSummary> {
       baseStartYear: 2022,
       currentYear,
       currentMonth,
+      openingPre2022Arrears,
     });
 
     const fifo = allocateWelfareArrearsFIFO({
@@ -199,6 +390,7 @@ export async function getWelfareSummary(): Promise<WelfareSummary> {
       totalPaid,
       currentYearCashPaid: currentPaid,
       isSeniorExempt,
+      openingPre2022Arrears,
     });
 
     const arrears = fifo.cumulativeArrears;
@@ -782,10 +974,11 @@ export async function getWelfareArrearsDetailedReport(): Promise<WelfareArrearsR
       .range(from, to)
   );
 
-  // 3. Fetch rates map
-  const { data: ratesData } = await supabase
-    .from('welfare_contribution_rates')
-    .select('year, monthly_rate');
+  // 3. Fetch rates map & pre-2022 brought-forward opening arrears
+  const [{ data: ratesData }, { map: openingBalancesMap, tableMissing: openingBalancesTableMissing }] = await Promise.all([
+    supabase.from('welfare_contribution_rates').select('year, monthly_rate'),
+    fetchWelfareOpeningBalancesMap(supabase),
+  ]);
   const ratesMap = new Map<number, number>(
     (ratesData || []).map((r: any) => [r.year, Number(r.monthly_rate)])
   );
@@ -821,6 +1014,8 @@ export async function getWelfareArrearsDetailedReport(): Promise<WelfareArrearsR
   let totalCumulativeArrears = 0;
   let currentYearArrears = 0;
   let pastYearsArrears = 0;
+  let totalPre2022OpeningArrears = 0;
+  let totalPre2022RemainingArrears = 0;
   let totalExpectedCumulative = 0;
   let totalPaidCumulative = 0;
   let activeSubscribersCount = 0;
@@ -830,6 +1025,8 @@ export async function getWelfareArrearsDetailedReport(): Promise<WelfareArrearsR
   const memberBreakdown: WelfareMemberArrearsItem[] = eligibleMembers.map(m => {
     const totalPaid = memberContribMap.get(m.id) || 0;
     const earliestContrib = earliestContribMap.get(m.id) || null;
+    const openingEntry = openingBalancesMap.get(m.id);
+    const openingPre2022Arrears = openingEntry?.openingArrears || 0;
 
     const {
       expectedCumulative,
@@ -845,6 +1042,7 @@ export async function getWelfareArrearsDetailedReport(): Promise<WelfareArrearsR
       baseStartYear,
       currentYear,
       currentMonth,
+      openingPre2022Arrears,
     });
 
     const yearlyMap = memberYearlyContribMap.get(m.id) || new Map<number, number>();
@@ -856,6 +1054,7 @@ export async function getWelfareArrearsDetailedReport(): Promise<WelfareArrearsR
       totalPaid,
       currentYearCashPaid: currentYearPaid,
       isSeniorExempt,
+      openingPre2022Arrears,
     });
 
     const pastYearsExpected = fifo.pastYearsExpected;
@@ -869,11 +1068,13 @@ export async function getWelfareArrearsDetailedReport(): Promise<WelfareArrearsR
     if (isSeniorExempt) {
       seniorExemptCount++;
     } else {
-      totalExpectedCumulative += expectedCumulative;
+      totalExpectedCumulative += fifo.totalExpectedWithOpening;
       totalPaidCumulative += totalPaid;
       totalCumulativeArrears += cumulativeArrears;
       currentYearArrears += curArr;
       pastYearsArrears += pastArr;
+      totalPre2022OpeningArrears += fifo.pre2022OpeningArrears;
+      totalPre2022RemainingArrears += fifo.pre2022Arrears;
       if (cumulativeArrears > 75.00) {
         delinquentCount++;
       }
@@ -904,12 +1105,16 @@ export async function getWelfareArrearsDetailedReport(): Promise<WelfareArrearsR
       pastYearsExpected,
       pastYearsPaid,
       pastYearsArrears: pastArr,
+      pre2022OpeningArrears: fifo.pre2022OpeningArrears,
+      pre2022Paid: fifo.pre2022Paid,
+      pre2022Arrears: fifo.pre2022Arrears,
+      openingNotes: openingEntry?.notes || null,
       currentYearExpected: expectedCurrentYear,
       currentYearPaid,
       currentYearAppliedToPast: fifo.currentYearAppliedToPast,
       currentYearAppliedToCurrent: fifo.currentYearAppliedToCurrent,
       currentYearArrears: curArr,
-      totalExpected: expectedCumulative,
+      totalExpected: fifo.totalExpectedWithOpening,
       totalPaid,
       cumulativeArrears,
       isSubscriber,
@@ -938,6 +1143,7 @@ export async function getWelfareArrearsDetailedReport(): Promise<WelfareArrearsR
       if (seniorInYear) return;
 
       const earliest = earliestContribMap.get(m.id);
+      const openingPre2022Arrears = openingBalancesMap.get(m.id)?.openingArrears || 0;
       const { effectiveStartYear, effectiveStartMonth } = calculateExpectedWelfare({
         member: m,
         earliestContribution: earliest,
@@ -946,6 +1152,7 @@ export async function getWelfareArrearsDetailedReport(): Promise<WelfareArrearsR
         baseStartYear,
         currentYear: yr,
         currentMonth: monthsInYear,
+        openingPre2022Arrears,
       });
 
       if (yr < effectiveStartYear) {
@@ -983,6 +1190,8 @@ export async function getWelfareArrearsDetailedReport(): Promise<WelfareArrearsR
       totalCumulativeArrears,
       currentYearArrears,
       pastYearsArrears,
+      totalPre2022OpeningArrears,
+      totalPre2022RemainingArrears,
       totalExpectedCumulative,
       totalPaidCumulative,
       activeSubscribersCount,
@@ -990,6 +1199,7 @@ export async function getWelfareArrearsDetailedReport(): Promise<WelfareArrearsR
       seniorExemptCount,
       totalMembersCount: eligibleMembers.length,
     },
+    openingBalancesTableMissing,
     yearlyBreakdown,
     memberBreakdown,
   };

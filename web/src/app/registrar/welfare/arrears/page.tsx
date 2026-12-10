@@ -2,15 +2,43 @@
 
 import React, { useEffect, useState } from 'react';
 import RegistrarShell from '@/components/layout/RegistrarShell';
-import { getWelfareArrearsDetailedReport } from '@/services/welfareService';
-import { WelfareArrearsReport, WelfareMemberArrearsItem } from '@/types/welfare';
+import {
+  getWelfareArrearsDetailedReport,
+  upsertWelfareOpeningBalance,
+  bulkUpsertWelfareOpeningBalances,
+} from '@/services/welfareService';
+import { WelfareArrearsReport } from '@/types/welfare';
 import Link from 'next/link';
+
+const OPENING_BALANCE_MIGRATION_SQL = `CREATE TABLE IF NOT EXISTS public.welfare_opening_balances (
+  member_id UUID PRIMARY KEY REFERENCES public.members(id) ON DELETE CASCADE,
+  opening_arrears NUMERIC(10, 2) NOT NULL DEFAULT 0 CHECK (opening_arrears >= 0),
+  as_of_year INTEGER NOT NULL DEFAULT 2022,
+  notes TEXT,
+  updated_by UUID REFERENCES auth.users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+ALTER TABLE public.welfare_opening_balances ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Authenticated users can read welfare opening balances" ON public.welfare_opening_balances FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Elevated officers can manage welfare opening balances" ON public.welfare_opening_balances FOR ALL TO authenticated USING (EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.role IN ('super_admin', 'welfare_treasurer', 'registrar', 'financial_registrar'))) WITH CHECK (EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = auth.uid() AND profiles.role IN ('super_admin', 'welfare_treasurer', 'registrar', 'financial_registrar')));`;
 
 export default function WelfareArrearsPage() {
   const [report, setReport] = useState<WelfareArrearsReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState<'all' | 'delinquent' | 'current_year' | 'past_years' | 'exempt'>('all');
+
+  // Pre-2022 Opening Balance Modals
+  const [showBulkModal, setShowBulkModal] = useState(false);
+  const [bulkSearch, setBulkSearch] = useState('');
+  const [bulkEdits, setBulkEdits] = useState<Record<string, { amount: string; notes: string }>>({});
+  const [savingBulk, setSavingBulk] = useState(false);
+  const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
+  const [singleAmount, setSingleAmount] = useState('');
+  const [singleNotes, setSingleNotes] = useState('');
+  const [savingSingle, setSavingSingle] = useState(false);
+  const [copiedSql, setCopiedSql] = useState(false);
 
   useEffect(() => {
     loadData();
@@ -35,9 +63,11 @@ export default function WelfareArrearsPage() {
       'Title',
       'Status',
       'Effective Start',
-      'Past Years Expected (GHS)',
+      'Pre-2022 Opening Arrears (GHS)',
+      'Pre-2022 Remaining (GHS)',
+      'Past Years Expected Total (GHS)',
       'Past Years Settled (GHS)',
-      'Past Years Arrears (GHS)',
+      'Past Years Arrears Total (GHS)',
       '2026 Expected (GHS)',
       '2026 Cash Paid (GHS)',
       '2026 Applied to Past Arrears (GHS)',
@@ -54,6 +84,8 @@ export default function WelfareArrearsPage() {
       m.title,
       m.status,
       `"${m.joinLabel}"`,
+      (m.pre2022OpeningArrears || 0).toFixed(2),
+      (m.pre2022Arrears || 0).toFixed(2),
       m.pastYearsExpected.toFixed(2),
       m.pastYearsPaid.toFixed(2),
       m.pastYearsArrears.toFixed(2),
@@ -202,6 +234,83 @@ export default function WelfareArrearsPage() {
     printWindow.document.close();
   };
 
+  const openBulkOpeningModal = () => {
+    if (!report) return;
+    const init: Record<string, { amount: string; notes: string }> = {};
+    report.memberBreakdown.forEach((m) => {
+      if (!m.isSeniorExempt) {
+        init[m.id] = {
+          amount: (m.pre2022OpeningArrears || 0) > 0 ? String(m.pre2022OpeningArrears) : '',
+          notes: m.openingNotes || '',
+        };
+      }
+    });
+    setBulkEdits(init);
+    setBulkSearch('');
+    setShowBulkModal(true);
+  };
+
+  const handleSaveBulkOpening = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!report) return;
+    setSavingBulk(true);
+    try {
+      const changed: Array<{ memberId: string; openingArrears: number; notes?: string }> = [];
+      report.memberBreakdown.forEach((m) => {
+        if (m.isSeniorExempt) return;
+        const edit = bulkEdits[m.id];
+        if (!edit) return;
+        const nextVal = Math.max(0, parseFloat(edit.amount || '0') || 0);
+        const prevVal = m.pre2022OpeningArrears || 0;
+        const prevNotes = m.openingNotes || '';
+        if (Math.abs(nextVal - prevVal) > 0.001 || edit.notes.trim() !== prevNotes) {
+          changed.push({
+            memberId: m.id,
+            openingArrears: nextVal,
+            notes: edit.notes.trim() || undefined,
+          });
+        }
+      });
+
+      if (changed.length === 0) {
+        setShowBulkModal(false);
+        return;
+      }
+
+      const res = await bulkUpsertWelfareOpeningBalances(changed);
+      if (!res.success) {
+        alert(res.error || 'Could not save pre-2022 opening balances.');
+        return;
+      }
+      setShowBulkModal(false);
+      await loadData();
+    } finally {
+      setSavingBulk(false);
+    }
+  };
+
+  const handleSaveSingleOpening = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingMemberId) return;
+    setSavingSingle(true);
+    try {
+      const val = Math.max(0, parseFloat(singleAmount || '0') || 0);
+      const res = await upsertWelfareOpeningBalance({
+        memberId: editingMemberId,
+        openingArrears: val,
+        notes: singleNotes.trim() || undefined,
+      });
+      if (!res.success) {
+        alert(res.error || 'Could not update pre-2022 opening balance.');
+        return;
+      }
+      setEditingMemberId(null);
+      await loadData();
+    } finally {
+      setSavingSingle(false);
+    }
+  };
+
   const filteredMembers = (report?.memberBreakdown || []).filter(m => {
     const matchesSearch = m.name.toLowerCase().includes(search.toLowerCase()) || m.title.toLowerCase().includes(search.toLowerCase());
     if (!matchesSearch) return false;
@@ -238,6 +347,46 @@ export default function WelfareArrearsPage() {
           <div style={{ padding: 40, textAlign: 'center', color: '#EF4444' }}>Failed to load arrears report.</div>
         ) : (
           <>
+            {report.openingBalancesTableMissing && (
+              <div style={{
+                background: '#FFFBEB',
+                border: '1px solid #FCD34D',
+                borderRadius: 12,
+                padding: 16,
+                marginBottom: 20,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 16,
+                flexWrap: 'wrap',
+              }}>
+                <div style={{ fontSize: 13, color: '#92400E', lineHeight: 1.5 }}>
+                  <strong>⚠️ Setup Needed for Pre-2022 Brought-Forward Arrears:</strong> Run the SQL migration{' '}
+                  <code>20261210_welfare_opening_arrears.sql</code> in Supabase SQL Editor to store pre-2022 welfare arrears per brother.
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(OPENING_BALANCE_MIGRATION_SQL);
+                    setCopiedSql(true);
+                    setTimeout(() => setCopiedSql(false), 3000);
+                  }}
+                  style={{
+                    padding: '8px 14px',
+                    borderRadius: 8,
+                    border: '1px solid #F59E0B',
+                    background: '#FFFFFF',
+                    color: '#92400E',
+                    fontWeight: 700,
+                    fontSize: 12,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {copiedSql ? '✓ SQL Copied' : '📋 Copy Migration SQL'}
+                </button>
+              </div>
+            )}
+
             {/* Top KPI Cards */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16, marginBottom: 28 }}>
               
@@ -288,7 +437,7 @@ export default function WelfareArrearsPage() {
                   <span style={{ fontSize: 24 }}>🏛️</span>
                 </div>
                 <div style={{ fontSize: 12, color: '#64748B', marginTop: 10 }}>
-                  Unpaid dues carried forward from previous years (2022–2025)
+                  Unpaid dues carried forward from pre-2026 (incl. GH₵ {(report.summary.totalPre2022RemainingArrears || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} pre-2022)
                 </div>
               </div>
 
@@ -397,11 +546,30 @@ export default function WelfareArrearsPage() {
                     👥 Member Arrears Breakdown Ledger
                   </h3>
                   <p style={{ fontSize: 13, color: '#64748B', margin: '4px 0 0' }}>
-                    Individual member arrears split by Past Years (2022–2025) and 2026 Current Year obligations (FIFO: oldest arrears cleared first)
+                    Individual member arrears split by Pre-2026 Rollover (Pre-2022 + 2022–2025) and 2026 obligations (FIFO: Pre-2022 cleared first, then 2022–25, then 2026)
                   </p>
                 </div>
 
                 <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+                  <button
+                    onClick={openBulkOpeningModal}
+                    style={{
+                      background: '#FFFBEB',
+                      border: '1px solid #F59E0B',
+                      padding: '8px 14px',
+                      borderRadius: 8,
+                      fontWeight: 700,
+                      color: '#92400E',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      fontSize: 13,
+                    }}
+                  >
+                    ⚖️ Pre-2022 Opening Balances
+                  </button>
+
                   <button
                     onClick={downloadCSV}
                     style={{
@@ -498,7 +666,7 @@ export default function WelfareArrearsPage() {
                     <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', color: '#475569', textAlign: 'left' }}>
                       <th style={{ padding: '12px 14px' }}>Member</th>
                       <th style={{ padding: '12px 14px' }}>Effective Start</th>
-                      <th style={{ padding: '12px 14px', textAlign: 'right' }}>Past Arrears (2022-25)</th>
+                      <th style={{ padding: '12px 14px', textAlign: 'right' }}>Past Arrears (Pre-2026)</th>
                       <th style={{ padding: '12px 14px', textAlign: 'right' }}>2026 Expected</th>
                       <th style={{ padding: '12px 14px', textAlign: 'right' }}>2026 Paid</th>
                       <th style={{ padding: '12px 14px', textAlign: 'right' }}>2026 Arrears</th>
@@ -523,7 +691,36 @@ export default function WelfareArrearsPage() {
                             {m.joinLabel}
                           </td>
                           <td style={{ padding: '12px 14px', textAlign: 'right', fontFamily: 'monospace', color: m.pastYearsArrears > 0 ? '#DC2626' : '#64748B' }}>
-                            GH₵ {m.pastYearsArrears.toFixed(2)}
+                            <div>GH₵ {m.pastYearsArrears.toFixed(2)}</div>
+                            {!m.isSeniorExempt && (
+                              <div style={{ fontSize: 10, color: '#64748B', marginTop: 2 }}>
+                                {(m.pre2022OpeningArrears || 0) > 0 && (
+                                  <span style={{ marginRight: 6 }}>
+                                    Pre-22 open: GH₵ {(m.pre2022OpeningArrears || 0).toFixed(0)} ({(m.pre2022Arrears || 0).toFixed(0)} left)
+                                  </span>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingMemberId(m.id);
+                                    setSingleAmount((m.pre2022OpeningArrears || 0) > 0 ? String(m.pre2022OpeningArrears) : '');
+                                    setSingleNotes(m.openingNotes || '');
+                                  }}
+                                  style={{
+                                    border: 'none',
+                                    background: 'transparent',
+                                    color: '#2563EB',
+                                    textDecoration: 'underline',
+                                    cursor: 'pointer',
+                                    fontSize: 10,
+                                    padding: 0,
+                                    fontWeight: 700,
+                                  }}
+                                >
+                                  {(m.pre2022OpeningArrears || 0) > 0 ? 'Edit Pre-22' : '+ Pre-22 Bal'}
+                                </button>
+                              </div>
+                            )}
                           </td>
                           <td style={{ padding: '12px 14px', textAlign: 'right', fontFamily: 'monospace', color: '#475569' }}>
                             GH₵ {m.currentYearExpected.toFixed(2)}
@@ -566,6 +763,192 @@ export default function WelfareArrearsPage() {
 
             </div>
           </>
+        )}
+
+        {/* Single Member Pre-2022 Opening Balance Modal */}
+        {editingMemberId && report && (() => {
+          const targetMember = report.memberBreakdown.find((x) => x.id === editingMemberId);
+          if (!targetMember) return null;
+          return (
+            <div style={{
+              position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.6)', zIndex: 1000,
+              display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
+            }}>
+              <div style={{
+                background: 'white', borderRadius: 16, maxWidth: 460, width: '100%', padding: 24,
+                boxShadow: '0 20px 50px rgba(0,0,0,0.25)',
+              }}>
+                <h3 style={{ margin: '0 0 6px', fontSize: 18, color: '#0F172A' }}>
+                  Pre-2022 Brought-Forward Welfare Arrears
+                </h3>
+                <p style={{ margin: '0 0 16px', fontSize: 13, color: '#64748B' }}>
+                  Member: <strong>{targetMember.title} {targetMember.name}</strong>. Entering the Treasurer&apos;s pre-2022 balance automatically allocates uploaded 2022–2026 payments FIFO against pre-2022 first.
+                </p>
+                <form onSubmit={handleSaveSingleOpening} style={{ display: 'grid', gap: 12 }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4, color: '#334155' }}>
+                      Pre-2022 Opening Balance (GH₵)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={singleAmount}
+                      onChange={(e) => setSingleAmount(e.target.value)}
+                      placeholder="e.g. 250.00"
+                      style={{ width: '100%', padding: '10px 12px', borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 14 }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4, color: '#334155' }}>
+                      Treasurer Ledger Reference / Note (optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={singleNotes}
+                      onChange={(e) => setSingleNotes(e.target.value)}
+                      placeholder="e.g. Per Welfare Treasurer reconciliation book (2019–2021)"
+                      style={{ width: '100%', padding: '10px 12px', borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 13 }}
+                    />
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 6 }}>
+                    <button
+                      type="button"
+                      onClick={() => setEditingMemberId(null)}
+                      style={{ padding: '9px 16px', borderRadius: 8, border: '1px solid #CBD5E1', background: 'white', fontWeight: 700, cursor: 'pointer' }}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingSingle}
+                      style={{ padding: '9px 18px', borderRadius: 8, border: 'none', background: '#0F172A', color: '#D4AF37', fontWeight: 800, cursor: 'pointer' }}
+                    >
+                      {savingSingle ? 'Saving...' : 'Save & Recalculate FIFO'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Bulk Pre-2022 Opening Balance Editor Modal */}
+        {showBulkModal && report && (
+          <div style={{
+            position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.65)', zIndex: 1000,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
+          }}>
+            <div style={{
+              background: 'white', borderRadius: 16, maxWidth: 820, width: '100%', maxHeight: '88vh',
+              display: 'flex', flexDirection: 'column', boxShadow: '0 25px 60px rgba(0,0,0,0.3)', overflow: 'hidden',
+            }}>
+              <div style={{ padding: '18px 24px', background: '#0F172A', color: 'white', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: 17 }}>⚖️ Pre-2022 Brought-Forward Welfare Balances</h3>
+                  <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 3 }}>
+                    Enter unpaid pre-2022 arrears per Welfare Treasurer&apos;s book. Uploaded 2022–2026 payments will clear pre-2022 first.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowBulkModal(false)}
+                  style={{ background: 'transparent', border: 'none', color: '#CBD5E1', fontSize: 20, cursor: 'pointer' }}
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div style={{ padding: '12px 24px', borderBottom: '1px solid #E2E8F0', background: '#F8FAFC' }}>
+                <input
+                  type="text"
+                  placeholder="Filter brothers by name..."
+                  value={bulkSearch}
+                  onChange={(e) => setBulkSearch(e.target.value)}
+                  style={{ width: '100%', padding: '8px 12px', borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 13 }}
+                />
+              </div>
+
+              <form onSubmit={handleSaveBulkOpening} style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', flex: 1 }}>
+                <div style={{ overflowY: 'auto', flex: 1, padding: '0 24px' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                    <thead>
+                      <tr style={{ position: 'sticky', top: 0, background: 'white', borderBottom: '2px solid #E2E8F0', textAlign: 'left', color: '#475569' }}>
+                        <th style={{ padding: '10px 8px' }}>Brother</th>
+                        <th style={{ padding: '10px 8px' }}>Effective Start</th>
+                        <th style={{ padding: '10px 8px', width: 150 }}>Pre-2022 Arrears (GH₵)</th>
+                        <th style={{ padding: '10px 8px' }}>Note</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {report.memberBreakdown
+                        .filter((m) => !m.isSeniorExempt && (`${m.title} ${m.name}`).toLowerCase().includes(bulkSearch.toLowerCase()))
+                        .map((m) => {
+                          const edit = bulkEdits[m.id] || { amount: '', notes: '' };
+                          return (
+                            <tr key={m.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                              <td style={{ padding: '8px', fontWeight: 700, color: '#0F172A' }}>
+                                {m.title} {m.name}
+                              </td>
+                              <td style={{ padding: '8px', color: '#64748B', fontSize: 12 }}>
+                                {m.joinLabel}
+                              </td>
+                              <td style={{ padding: '8px' }}>
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  min="0"
+                                  value={edit.amount}
+                                  placeholder="0.00"
+                                  onChange={(e) =>
+                                    setBulkEdits((prev) => ({
+                                      ...prev,
+                                      [m.id]: { ...edit, amount: e.target.value },
+                                    }))
+                                  }
+                                  style={{ width: '100%', padding: '6px 8px', borderRadius: 6, border: '1px solid #CBD5E1', fontFamily: 'monospace' }}
+                                />
+                              </td>
+                              <td style={{ padding: '8px' }}>
+                                <input
+                                  type="text"
+                                  value={edit.notes}
+                                  placeholder="Optional ledger ref..."
+                                  onChange={(e) =>
+                                    setBulkEdits((prev) => ({
+                                      ...prev,
+                                      [m.id]: { ...edit, notes: e.target.value },
+                                    }))
+                                  }
+                                  style={{ width: '100%', padding: '6px 8px', borderRadius: 6, border: '1px solid #CBD5E1', fontSize: 12 }}
+                                />
+                              </td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div style={{ padding: '14px 24px', borderTop: '1px solid #E2E8F0', background: '#F8FAFC', display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                  <button
+                    type="button"
+                    onClick={() => setShowBulkModal(false)}
+                    style={{ padding: '9px 16px', borderRadius: 8, border: '1px solid #CBD5E1', background: 'white', fontWeight: 700, cursor: 'pointer' }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingBulk}
+                    style={{ padding: '9px 20px', borderRadius: 8, border: 'none', background: '#0F172A', color: '#D4AF37', fontWeight: 800, cursor: 'pointer' }}
+                  >
+                    {savingBulk ? 'Saving Balances...' : 'Save Changes & Recalculate'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
         )}
 
       </div>

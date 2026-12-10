@@ -1507,6 +1507,7 @@ export interface MemberWelfareCalculationParams {
   baseStartYear?: number;         // Default: 2022 (when digital welfare tracking started)
   currentYear?: number;           // Defaults to current year
   currentMonth?: number;          // Defaults to current month (1-12)
+  openingPre2022Arrears?: number; // Unpaid pre-2022 balance brought forward into Jan 2022
 }
 
 export interface ExpectedWelfareResult {
@@ -1559,9 +1560,12 @@ export function calculateExpectedWelfare(params: MemberWelfareCalculationParams)
     };
   }
 
+  const hasPre2022Balance = (params.openingPre2022Arrears || 0) > 0;
+
   // 1. Check date_joined candidate
   let candidateYear: number | null = null;
   let candidateMonth: number | null = null;
+  let candidateFromPre2022Join = false;
 
   if (member.date_joined) {
     const joined = new Date(member.date_joined);
@@ -1571,6 +1575,11 @@ export function calculateExpectedWelfare(params: MemberWelfareCalculationParams)
       if (jYear >= baseStartYear) {
         candidateYear = jYear;
         candidateMonth = Math.min(Math.max(jMonth, 1), 12);
+      } else {
+        // Joined before baseStartYear (e.g. 2015 < 2022) — active from Jan 2022 genesis
+        candidateYear = baseStartYear;
+        candidateMonth = 1;
+        candidateFromPre2022Join = true;
       }
     }
   }
@@ -1591,7 +1600,11 @@ export function calculateExpectedWelfare(params: MemberWelfareCalculationParams)
   let effectiveStartMonth = 1;
   let startSource: 'date_joined' | 'earliest_welfare_ledger' | 'genesis_2022' | 'senior_exempt' = 'genesis_2022';
 
-  if (candidateYear && ecYear) {
+  if (hasPre2022Balance || candidateFromPre2022Join) {
+    effectiveStartYear = baseStartYear;
+    effectiveStartMonth = 1;
+    startSource = 'genesis_2022';
+  } else if (candidateYear && ecYear) {
     // If both exist, take the earlier one
     if (ecYear < candidateYear || (ecYear === candidateYear && ecMonth < (candidateMonth || 1))) {
       effectiveStartYear = ecYear;
@@ -1662,6 +1675,10 @@ export function calculateExpectedWelfare(params: MemberWelfareCalculationParams)
 }
 
 export interface WelfareFifoAllocationResult {
+  pre2022OpeningArrears: number;
+  pre2022Paid: number;
+  pre2022Arrears: number;
+  past2022ToLastExpected: number;
   pastYearsExpected: number;
   pastYearsPaid: number;
   pastYearsArrears: number;
@@ -1670,12 +1687,14 @@ export interface WelfareFifoAllocationResult {
   currentYearAppliedToCurrent: number;
   currentYearArrears: number;
   cumulativeArrears: number;
+  totalExpectedWithOpening: number;
 }
 
 /**
- * Allocates cumulative welfare contributions strictly FIFO (First-In, First-Out):
- * All historical obligations (prior calendar years) are settled before any payment
- * reduces the current year's expected balance.
+ * Allocates cumulative welfare contributions strictly FIFO (First-In, First-Out) across 3 tiers:
+ *   1. Pre-2022 brought-forward opening arrears (settled FIRST)
+ *   2. 2022 -> last year digital-era obligations (settled SECOND)
+ *   3. Current calendar year obligations (settled THIRD)
  */
 export function allocateWelfareArrearsFIFO(params: {
   expectedCumulative: number;
@@ -1683,6 +1702,7 @@ export function allocateWelfareArrearsFIFO(params: {
   totalPaid: number;
   currentYearCashPaid: number;
   isSeniorExempt: boolean;
+  openingPre2022Arrears?: number;
 }): WelfareFifoAllocationResult {
   const {
     expectedCumulative,
@@ -1692,11 +1712,18 @@ export function allocateWelfareArrearsFIFO(params: {
     isSeniorExempt,
   } = params;
 
-  const pastYearsExpected = Math.max(0, expectedCumulative - expectedCurrentYear);
+  const pre2022Opening = isSeniorExempt ? 0 : Math.max(0, Number(params.openingPre2022Arrears || 0));
+  const past2022ToLastExpected = Math.max(0, expectedCumulative - expectedCurrentYear);
+  const pastYearsExpected = pre2022Opening + past2022ToLastExpected;
+  const totalExpectedWithOpening = pre2022Opening + expectedCumulative;
 
   if (isSeniorExempt) {
     return {
-      pastYearsExpected,
+      pre2022OpeningArrears: 0,
+      pre2022Paid: 0,
+      pre2022Arrears: 0,
+      past2022ToLastExpected: 0,
+      pastYearsExpected: 0,
       pastYearsPaid: 0,
       pastYearsArrears: 0,
       currentYearCashPaid,
@@ -1704,21 +1731,29 @@ export function allocateWelfareArrearsFIFO(params: {
       currentYearAppliedToCurrent: 0,
       currentYearArrears: 0,
       cumulativeArrears: 0,
+      totalExpectedWithOpening: 0,
     };
   }
 
+  const pre2022Paid = Math.min(totalPaid, pre2022Opening);
+  const pre2022Arrears = Math.max(0, pre2022Opening - totalPaid);
+
   const historicalCashPaid = Math.max(0, totalPaid - currentYearCashPaid);
-  const openingPastArrears = Math.max(0, pastYearsExpected - historicalCashPaid);
-  const currentYearAppliedToPast = Math.min(currentYearCashPaid, openingPastArrears);
+  const openingPastAtStartOfCurrentYear = Math.max(0, pastYearsExpected - historicalCashPaid);
+  const currentYearAppliedToPast = Math.min(currentYearCashPaid, openingPastAtStartOfCurrentYear);
   const currentYearAppliedToCurrent = Math.max(0, currentYearCashPaid - currentYearAppliedToPast);
 
   const pastYearsArrears = Math.max(0, pastYearsExpected - totalPaid);
   const pastYearsPaid = Math.min(totalPaid, pastYearsExpected);
   const paidTowardCurrentYear = Math.max(0, totalPaid - pastYearsExpected);
   const currentYearArrears = Math.max(0, expectedCurrentYear - paidTowardCurrentYear);
-  const cumulativeArrears = Math.max(0, expectedCumulative - totalPaid);
+  const cumulativeArrears = Math.max(0, totalExpectedWithOpening - totalPaid);
 
   return {
+    pre2022OpeningArrears: pre2022Opening,
+    pre2022Paid,
+    pre2022Arrears,
+    past2022ToLastExpected,
     pastYearsExpected,
     pastYearsPaid,
     pastYearsArrears,
@@ -1727,6 +1762,7 @@ export function allocateWelfareArrearsFIFO(params: {
     currentYearAppliedToCurrent,
     currentYearArrears,
     cumulativeArrears,
+    totalExpectedWithOpening,
   };
 }
 

@@ -5,12 +5,14 @@ import { createClient } from '@/lib/supabase/client';
 import MemberShell from '@/components/layout/MemberShell';
 import { getWelfareContributions, getWelfareDisbursements, getWelfareCategories } from '@/services/welfareService';
 import { WelfareContribution, WelfareDisbursement, WelfareCategory } from '@/types/welfare';
-import { formatDisplayDate, calculateExpectedWelfare } from '@/lib/utils/ksji-logic';
+import { formatDisplayDate, calculateExpectedWelfare, allocateWelfareArrearsFIFO } from '@/lib/utils/ksji-logic';
 
 export default function MemberWelfarePage() {
   const [contributions, setContributions] = useState<WelfareContribution[]>([]);
   const [disbursements, setDisbursements] = useState<WelfareDisbursement[]>([]);
   const [categories, setCategories] = useState<WelfareCategory[]>([]);
+  const [openingPre2022, setOpeningPre2022] = useState<number>(0);
+  const [ratesMap, setRatesMap] = useState<Map<number, number>>(new Map());
   const [loading, setLoading] = useState(true);
   const [member, setMember] = useState<any>(null);
 
@@ -40,14 +42,22 @@ export default function MemberWelfarePage() {
             .maybeSingle();
           setMember(memberData);
 
-          const [myContribs, myDisb, cats] = await Promise.all([
+          const [myContribs, myDisb, cats, openingRes, ratesRes] = await Promise.all([
             getWelfareContributions({ memberId }),
             getWelfareDisbursements({ memberId }),
             getWelfareCategories(),
+            supabase.from('welfare_opening_balances').select('opening_arrears').eq('member_id', memberId).maybeSingle(),
+            supabase.from('welfare_contribution_rates').select('year, monthly_rate'),
           ]);
           setContributions(myContribs);
           setDisbursements(myDisb);
           setCategories(cats);
+          if (!openingRes.error && openingRes.data) {
+            setOpeningPre2022(Math.max(0, Number(openingRes.data.opening_arrears) || 0));
+          }
+          if (!ratesRes.error && ratesRes.data) {
+            setRatesMap(new Map<number, number>(ratesRes.data.map((r: any) => [Number(r.year), Number(r.monthly_rate)])));
+          }
         }
       } catch (err) {
         console.error('Failed to load personal welfare data:', err);
@@ -77,18 +87,30 @@ export default function MemberWelfarePage() {
     }
   });
 
-  const { expectedCurrentYear, isSeniorExempt } = member
+  const totalMyContrib = contributions.reduce((acc, c) => acc + Number(c.amount || 0), 0);
+  const totalMyDisb = disbursements.reduce((acc, d) => acc + Number(d.amount || 0), 0);
+
+  const { expectedCumulative, expectedCurrentYear, isSeniorExempt } = member
     ? calculateExpectedWelfare({
         member,
         earliestContribution: earliestContrib,
+        ratesMap,
         currentYear,
         currentMonth,
+        openingPre2022Arrears: openingPre2022,
       })
-    : { expectedCurrentYear: 25.00 * currentMonth, isSeniorExempt: false };
+    : { expectedCumulative: 25.00 * currentMonth, expectedCurrentYear: 25.00 * currentMonth, isSeniorExempt: false };
 
-  const currentArrears = isSeniorExempt ? 0 : Math.max(0, expectedCurrentYear - currentYearContrib);
-  const totalMyContrib = contributions.reduce((acc, c) => acc + Number(c.amount || 0), 0);
-  const totalMyDisb = disbursements.reduce((acc, d) => acc + Number(d.amount || 0), 0);
+  const fifo = allocateWelfareArrearsFIFO({
+    expectedCumulative,
+    expectedCurrentYear,
+    totalPaid: totalMyContrib,
+    currentYearCashPaid: currentYearContrib,
+    isSeniorExempt,
+    openingPre2022Arrears: openingPre2022,
+  });
+
+  const currentArrears = fifo.cumulativeArrears;
 
   return (
     <MemberShell title="My Welfare Scheme Portal" subtitle="Personal welfare subscription records and benefit payout history">
@@ -112,7 +134,7 @@ export default function MemberWelfarePage() {
           
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 28, marginTop: 24, borderTop: '1px solid rgba(255,255,255,0.15)', paddingTop: 20 }}>
             <div>
-              <div style={{ fontSize: 11, color: '#94A3B8', fontWeight: 800 }}>TOTAL CONTRIBUTED</div>
+              <div style={{ fontSize: 11, color: '#94A3B8', fontWeight: 800 }}>TOTAL CONTRIBUTED (2022–PRESENT)</div>
               <div style={{ fontSize: 22, fontWeight: 900, color: '#10B981', fontFamily: 'monospace' }}>
                 GH₵ {totalMyContrib.toLocaleString('en-US', { minimumFractionDigits: 2 })}
               </div>
@@ -126,10 +148,15 @@ export default function MemberWelfarePage() {
             </div>
 
             <div>
-              <div style={{ fontSize: 11, color: '#94A3B8', fontWeight: 800 }}>CURRENT ARREARS</div>
+              <div style={{ fontSize: 11, color: '#94A3B8', fontWeight: 800 }}>CUMULATIVE ARREARS (FIFO)</div>
               <div style={{ fontSize: 22, fontWeight: 900, color: currentArrears > 0 ? '#F87171' : '#34D399', fontFamily: 'monospace' }}>
                 GH₵ {currentArrears.toLocaleString('en-US', { minimumFractionDigits: 2 })}
               </div>
+              {openingPre2022 > 0 && (
+                <div style={{ fontSize: 10.5, color: '#CBD5E1', marginTop: 3 }}>
+                  Includes pre-2022 opening bal. (GH₵ {openingPre2022.toFixed(2)})
+                </div>
+              )}
             </div>
 
             <div>
@@ -141,8 +168,8 @@ export default function MemberWelfarePage() {
 
             <div>
               <div style={{ fontSize: 11, color: '#94A3B8', fontWeight: 800 }}>SUBSCRIPTION STATUS</div>
-              <div style={{ fontSize: 16, fontWeight: 900, color: currentArrears <= 75 ? '#34D399' : '#F87171', marginTop: 4 }}>
-                {currentArrears <= 75 ? '✓ ACTIVE SUBSCRIBER' : '⚠️ ARREARS NOTICE'}
+              <div style={{ fontSize: 16, fontWeight: 900, color: (isSeniorExempt || currentArrears <= 75) ? '#34D399' : '#F87171', marginTop: 4 }}>
+                {isSeniorExempt ? '✓ 80+ EXEMPT' : currentArrears <= 75 ? '✓ ACTIVE SUBSCRIBER' : '⚠️ ARREARS NOTICE'}
               </div>
             </div>
           </div>

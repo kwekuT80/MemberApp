@@ -36,7 +36,7 @@ export default function WelfareSubscribersPage() {
     async function loadRoster() {
       setLoading(true);
       try {
-        const [membersData, allContribs, ratesData] = await Promise.all([
+        const [membersData, allContribs, ratesData, openingBalRes] = await Promise.all([
           fetchAllPaginated((from, to) =>
             supabase
               .from('members')
@@ -51,7 +51,10 @@ export default function WelfareSubscribersPage() {
           ),
           supabase
             .from('welfare_contribution_rates')
-            .select('year, monthly_rate')
+            .select('year, monthly_rate'),
+          supabase
+            .from('welfare_opening_balances')
+            .select('member_id, opening_arrears')
         ]);
 
         const members = membersData || [];
@@ -59,6 +62,12 @@ export default function WelfareSubscribersPage() {
         const ratesMap = new Map<number, number>(
           (ratesData.data || []).map((r: any) => [r.year, Number(r.monthly_rate)])
         );
+        const openingMap = new Map<string, number>();
+        if (!openingBalRes.error && openingBalRes.data) {
+          openingBalRes.data.forEach((r: any) => {
+            if (r.member_id) openingMap.set(r.member_id, Math.max(0, Number(r.opening_arrears) || 0));
+          });
+        }
 
         // Exclude deceased/dismissed members & system accounts per archival business rule
         const eligible = members.filter(m => {
@@ -99,6 +108,7 @@ export default function WelfareSubscribersPage() {
           const totalContributed = mContrib.total;
           const currentYearContrib = mContrib.currentYear;
           const earliestContrib = earliestContribMap.get(m.id) || null;
+          const openingPre2022Arrears = openingMap.get(m.id) || 0;
 
           const {
             expectedCumulative,
@@ -112,10 +122,13 @@ export default function WelfareSubscribersPage() {
             defaultMonthlyRate: 25.00,
             baseStartYear: 2022,
             currentYear,
-            currentMonth
+            currentMonth,
+            openingPre2022Arrears,
           });
 
-          const cumulativeArrears = isSeniorExempt ? 0 : Math.max(0, expectedCumulative - totalContributed);
+          const cumulativeArrears = isSeniorExempt
+            ? 0
+            : Math.max(0, (openingPre2022Arrears + expectedCumulative) - totalContributed);
           const isSubscriber = isSeniorExempt || cumulativeArrears <= 75.00;
 
           let joinLabel = '2022 (Genesis)';

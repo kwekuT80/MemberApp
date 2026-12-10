@@ -1,7 +1,14 @@
 'use server';
 import { createClient } from '@/lib/supabase/server';
 import { Member } from '@/types/member';
-import { isSystemMember, getMemberInitiationRecord, getMeetingCategory, getMeetingCategoryConfig } from '@/lib/utils/ksji-logic';
+import {
+  isSystemMember,
+  getMemberInitiationRecord,
+  getMeetingCategory,
+  getMeetingCategoryConfig,
+  calculateExpectedWelfare,
+  allocateWelfareArrearsFIFO,
+} from '@/lib/utils/ksji-logic';
 
 const FULL_SELECT = `
   *,
@@ -410,68 +417,100 @@ export async function getMemberPersonalReport(memberId: string): Promise<Persona
   const totalContributedAllTime = welfareContribs.reduce((sum, c) => sum + Number(c.amount || 0), 0);
   const totalBenefitsReceived = disbursements.reduce((sum, d) => sum + Number(d.amount || 0), 0);
 
-  // 2b. Fetch configured welfare contribution rates (monthly × 12 = annual expected)
-  const [currRateRes, lastRateRes] = await Promise.all([
+  // 2b. Fetch configured welfare contribution rates & pre-2022 opening balance
+  const [allRatesRes, openingBalRes] = await Promise.all([
     supabase
       .from('welfare_contribution_rates')
-      .select('monthly_rate')
-      .eq('year', currentYear)
-      .maybeSingle(),
+      .select('year, monthly_rate'),
     supabase
-      .from('welfare_contribution_rates')
-      .select('monthly_rate')
-      .eq('year', lastYear)
+      .from('welfare_opening_balances')
+      .select('opening_arrears')
+      .eq('member_id', memberId)
       .maybeSingle(),
   ]);
 
-  // Default fallback: GH₵25.00/month if no rate has been configured for the year
   const DEFAULT_MONTHLY_RATE = 25.00;
-  const currMonthlyRate  = Number(currRateRes.data?.monthly_rate  ?? DEFAULT_MONTHLY_RATE);
-  const lastMonthlyRate  = Number(lastRateRes.data?.monthly_rate  ?? DEFAULT_MONTHLY_RATE);
-  
-  // Determine join date, age, & month to evaluate senior 80+ exemption and new member welfare rules
-  const memberBirthYear = member.date_of_birth ? new Date(member.date_of_birth).getFullYear() : null;
-  const memberAge = memberBirthYear ? currentYear - memberBirthYear : 0;
-  const isSeniorExempt = memberAge >= 80;
-  const isWelfareExempt = isMemberDeceased || isSeniorExempt;
+  const ratesMap = new Map<number, number>(
+    (allRatesRes.data || []).map((r: any) => [Number(r.year), Number(r.monthly_rate)])
+  );
+  const currMonthlyRate = Number(ratesMap.get(currentYear) ?? DEFAULT_MONTHLY_RATE);
+  const openingPre2022Arrears = !openingBalRes.error && openingBalRes.data
+    ? Math.max(0, Number(openingBalRes.data.opening_arrears) || 0)
+    : 0;
 
-  // Members with historical contributions, prior assessments, or unrecorded join dates are treated as continuing members.
-  // Missing date_joined should never falsely classify an existing member as a new recruit.
-  const hasPriorHistory = (lastYearWelfareContribs > 0) || (totalContributedAllTime > currYearWelfareContribs) || Boolean(lastYearAss);
-
-  let isNewMemberThisYear = false;
-  let joinMonth = 1;
-
-  if (member.date_joined && !hasPriorHistory) {
-    const parsedJoin = new Date(member.date_joined);
-    if (!isNaN(parsedJoin.getTime()) && parsedJoin.getFullYear() >= currentYear) {
-      isNewMemberThisYear = true;
-      joinMonth = parsedJoin.getMonth() + 1;
+  // Earliest welfare ledger entry
+  let earliestContribution: { year: number; month?: number | null; payment_date?: string | null } | null = null;
+  for (const c of welfareContribs) {
+    const pYear = c.period_year || (c.payment_date ? new Date(c.payment_date).getFullYear() : null);
+    const pMonth = c.period_month || (c.payment_date ? new Date(c.payment_date).getMonth() + 1 : 1);
+    if (pYear) {
+      if (
+        !earliestContribution ||
+        pYear < earliestContribution.year ||
+        (pYear === earliestContribution.year && pMonth < (earliestContribution.month || 1))
+      ) {
+        earliestContribution = { year: pYear, month: pMonth, payment_date: c.payment_date };
+      }
     }
   }
 
-  // Welfare is billed monthly: calculate expected contributions up to the current month of the current year (0 for 80+ Seniors & Deceased)
-  const lastYearWelfareAssessment = (isNewMemberThisYear || isWelfareExempt) ? 0 : lastMonthlyRate * 12;
-  const lastYearWelfareBalance = (isNewMemberThisYear || isWelfareExempt) ? 0 : Math.max(0, lastYearWelfareAssessment - lastYearWelfareContribs);
+  // Annual (12-month) & pro-rata (up to currentMonth) cumulative calculations using FIFO + pre-2022 balance
+  const annualWelfare = calculateExpectedWelfare({
+    member,
+    earliestContribution,
+    ratesMap,
+    defaultMonthlyRate: DEFAULT_MONTHLY_RATE,
+    baseStartYear: 2022,
+    currentYear,
+    currentMonth: 12,
+    openingPre2022Arrears,
+  });
 
-  // If member is 80+ senior or deceased, welfare assessment is 0. If new member this year, pro-rate from join month to December.
-  const monthsActiveThisYear = (isNewMemberThisYear || isWelfareExempt) ? (isWelfareExempt ? 0 : Math.max(1, 12 - joinMonth + 1)) : 12;
-  const currentWelfareAssessment = isWelfareExempt ? 0 : currMonthlyRate * monthsActiveThisYear;
-  const proRataWelfareAssessment = isWelfareExempt ? 0 : (isNewMemberThisYear
-    ? currMonthlyRate * Math.max(1, currentMonth - joinMonth + 1)
-    : currMonthlyRate * currentMonth);
+  const proRataWelfare = calculateExpectedWelfare({
+    member,
+    earliestContribution,
+    ratesMap,
+    defaultMonthlyRate: DEFAULT_MONTHLY_RATE,
+    baseStartYear: 2022,
+    currentYear,
+    currentMonth,
+    openingPre2022Arrears,
+  });
 
-  const totalWelfareAssessed = isWelfareExempt ? 0 : (lastYearWelfareBalance + currentWelfareAssessment);
-  const netWelfareBalance = isMemberDeceased ? 0 : (totalWelfareAssessed - currYearWelfareContribs);
-  const welfareOutstanding = Math.max(0, netWelfareBalance);
-  const welfareCredit = netWelfareBalance < 0 ? Math.abs(netWelfareBalance) : 0;
+  const isSeniorExempt = annualWelfare.isSeniorExempt;
+  const isWelfareExempt = isMemberDeceased || isSeniorExempt;
+
+  const annualFifo = allocateWelfareArrearsFIFO({
+    expectedCumulative: annualWelfare.expectedCumulative,
+    expectedCurrentYear: annualWelfare.expectedCurrentYear,
+    totalPaid: totalContributedAllTime,
+    currentYearCashPaid: currYearWelfareContribs,
+    isSeniorExempt: isWelfareExempt,
+    openingPre2022Arrears,
+  });
+
+  const proRataFifo = allocateWelfareArrearsFIFO({
+    expectedCumulative: proRataWelfare.expectedCumulative,
+    expectedCurrentYear: proRataWelfare.expectedCurrentYear,
+    totalPaid: totalContributedAllTime,
+    currentYearCashPaid: currYearWelfareContribs,
+    isSeniorExempt: isWelfareExempt,
+    openingPre2022Arrears,
+  });
+
+  const lastYearWelfareBalance = annualFifo.pastYearsArrears;
+  const currentWelfareAssessment = annualWelfare.expectedCurrentYear;
+  const totalWelfareAssessed = isWelfareExempt ? 0 : annualFifo.totalExpectedWithOpening;
+  const netWelfareBalance = isWelfareExempt ? 0 : (totalWelfareAssessed - totalContributedAllTime);
+  const welfareOutstanding = isWelfareExempt ? 0 : Math.max(0, netWelfareBalance);
+  const welfareCredit = isWelfareExempt ? 0 : (netWelfareBalance < 0 ? Math.abs(netWelfareBalance) : 0);
 
   // Monthly Welfare Standing: Members remain in Good Standing if unpaid welfare dues do not exceed 3 months (GH₵ 75.00)
   const MAX_ALLOWED_WELFARE_ARREARS_MONTHS = 3;
   const maxAllowedWelfareArrears = currMonthlyRate * MAX_ALLOWED_WELFARE_ARREARS_MONTHS;
-  
-  // Pro-rata arrears up to current month plus prior year balance
-  const currentProRataArrears = isWelfareExempt ? 0 : Math.max(0, (lastYearWelfareBalance + proRataWelfareAssessment) - currYearWelfareContribs);
+
+  // Pro-rata FIFO arrears across Pre-2022 + 2022-lastYear + current year up to currentMonth
+  const currentProRataArrears = isWelfareExempt ? 0 : proRataFifo.cumulativeArrears;
   const hasAcceptableWelfareStanding = isWelfareExempt ? true : currentProRataArrears <= maxAllowedWelfareArrears;
 
   // 3. Binary Standing Calculation (Financial & Welfare & Overall)

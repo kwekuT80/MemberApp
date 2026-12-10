@@ -58,8 +58,8 @@ export interface WelfareDisbursement {
 
 export interface WelfareAuditEntry {
   id: string;
-  action: 'contribution_add' | 'contribution_edit' | 'contribution_delete' | 'disbursement_add' | 'disbursement_edit' | 'disbursement_delete' | 'category_change' | 'rate_change';
-  entity_type: 'welfare_contribution' | 'welfare_disbursement' | 'welfare_category' | 'welfare_rate';
+  action: 'contribution_add' | 'contribution_edit' | 'contribution_delete' | 'disbursement_add' | 'disbursement_edit' | 'disbursement_delete' | 'category_change' | 'rate_change' | 'opening_balance_change';
+  entity_type: 'welfare_contribution' | 'welfare_disbursement' | 'welfare_category' | 'welfare_rate' | 'welfare_opening_balance';
   entity_id: string;
   member_id?: string | null;
   old_values?: Record<string, any> | null;
@@ -128,6 +128,10 @@ export interface WelfareMemberArrearsItem {
   pastYearsExpected: number;
   pastYearsPaid: number;
   pastYearsArrears: number;
+  pre2022OpeningArrears?: number;
+  pre2022Paid?: number;
+  pre2022Arrears?: number;
+  openingNotes?: string | null;
   currentYearExpected: number;
   currentYearPaid: number;
   currentYearAppliedToPast?: number;
@@ -144,6 +148,8 @@ export interface WelfareArrearsReport {
     totalCumulativeArrears: number;
     currentYearArrears: number;
     pastYearsArrears: number;
+    totalPre2022OpeningArrears?: number;
+    totalPre2022RemainingArrears?: number;
     totalExpectedCumulative: number;
     totalPaidCumulative: number;
     activeSubscribersCount: number;
@@ -151,6 +157,7 @@ export interface WelfareArrearsReport {
     seniorExemptCount: number;
     totalMembersCount: number;
   };
+  openingBalancesTableMissing?: boolean;
   yearlyBreakdown: WelfareYearlyArrearsItem[];
   memberBreakdown: WelfareMemberArrearsItem[];
 }
