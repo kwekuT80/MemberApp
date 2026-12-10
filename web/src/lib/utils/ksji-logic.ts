@@ -1661,6 +1661,75 @@ export function calculateExpectedWelfare(params: MemberWelfareCalculationParams)
   };
 }
 
+export interface WelfareFifoAllocationResult {
+  pastYearsExpected: number;
+  pastYearsPaid: number;
+  pastYearsArrears: number;
+  currentYearCashPaid: number;
+  currentYearAppliedToPast: number;
+  currentYearAppliedToCurrent: number;
+  currentYearArrears: number;
+  cumulativeArrears: number;
+}
+
+/**
+ * Allocates cumulative welfare contributions strictly FIFO (First-In, First-Out):
+ * All historical obligations (prior calendar years) are settled before any payment
+ * reduces the current year's expected balance.
+ */
+export function allocateWelfareArrearsFIFO(params: {
+  expectedCumulative: number;
+  expectedCurrentYear: number;
+  totalPaid: number;
+  currentYearCashPaid: number;
+  isSeniorExempt: boolean;
+}): WelfareFifoAllocationResult {
+  const {
+    expectedCumulative,
+    expectedCurrentYear,
+    totalPaid,
+    currentYearCashPaid,
+    isSeniorExempt,
+  } = params;
+
+  const pastYearsExpected = Math.max(0, expectedCumulative - expectedCurrentYear);
+
+  if (isSeniorExempt) {
+    return {
+      pastYearsExpected,
+      pastYearsPaid: 0,
+      pastYearsArrears: 0,
+      currentYearCashPaid,
+      currentYearAppliedToPast: 0,
+      currentYearAppliedToCurrent: 0,
+      currentYearArrears: 0,
+      cumulativeArrears: 0,
+    };
+  }
+
+  const historicalCashPaid = Math.max(0, totalPaid - currentYearCashPaid);
+  const openingPastArrears = Math.max(0, pastYearsExpected - historicalCashPaid);
+  const currentYearAppliedToPast = Math.min(currentYearCashPaid, openingPastArrears);
+  const currentYearAppliedToCurrent = Math.max(0, currentYearCashPaid - currentYearAppliedToPast);
+
+  const pastYearsArrears = Math.max(0, pastYearsExpected - totalPaid);
+  const pastYearsPaid = Math.min(totalPaid, pastYearsExpected);
+  const paidTowardCurrentYear = Math.max(0, totalPaid - pastYearsExpected);
+  const currentYearArrears = Math.max(0, expectedCurrentYear - paidTowardCurrentYear);
+  const cumulativeArrears = Math.max(0, expectedCumulative - totalPaid);
+
+  return {
+    pastYearsExpected,
+    pastYearsPaid,
+    pastYearsArrears,
+    currentYearCashPaid,
+    currentYearAppliedToPast,
+    currentYearAppliedToCurrent,
+    currentYearArrears,
+    cumulativeArrears,
+  };
+}
+
 
 export function isEligibleWelfareMember(m: {
   first_name?: string | null;

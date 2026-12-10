@@ -130,6 +130,8 @@ export interface WelfareMemberArrearsItem {
   pastYearsArrears: number;
   currentYearExpected: number;
   currentYearPaid: number;
+  currentYearAppliedToPast?: number;
+  currentYearAppliedToCurrent?: number;
   currentYearArrears: number;
   totalExpected: number;
   totalPaid: number;

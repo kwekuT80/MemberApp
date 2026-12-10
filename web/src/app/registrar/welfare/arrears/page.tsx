@@ -36,10 +36,12 @@ export default function WelfareArrearsPage() {
       'Status',
       'Effective Start',
       'Past Years Expected (GHS)',
-      'Past Years Paid (GHS)',
+      'Past Years Settled (GHS)',
       'Past Years Arrears (GHS)',
       '2026 Expected (GHS)',
-      '2026 Paid (GHS)',
+      '2026 Cash Paid (GHS)',
+      '2026 Applied to Past Arrears (GHS)',
+      '2026 Applied to 2026 (GHS)',
       '2026 Arrears (GHS)',
       'Total Expected Cumulative (GHS)',
       'Total Paid Cumulative (GHS)',
@@ -57,6 +59,8 @@ export default function WelfareArrearsPage() {
       m.pastYearsArrears.toFixed(2),
       m.currentYearExpected.toFixed(2),
       m.currentYearPaid.toFixed(2),
+      (m.currentYearAppliedToPast || 0).toFixed(2),
+      (m.currentYearAppliedToCurrent || 0).toFixed(2),
       m.currentYearArrears.toFixed(2),
       m.totalExpected.toFixed(2),
       m.totalPaid.toFixed(2),
@@ -393,7 +397,7 @@ export default function WelfareArrearsPage() {
                     👥 Member Arrears Breakdown Ledger
                   </h3>
                   <p style={{ fontSize: 13, color: '#64748B', margin: '4px 0 0' }}>
-                    Individual member arrears split by Past Years (2022–2025) and 2026 Current Year obligations
+                    Individual member arrears split by Past Years (2022–2025) and 2026 Current Year obligations (FIFO: oldest arrears cleared first)
                   </p>
                 </div>
 
@@ -525,7 +529,14 @@ export default function WelfareArrearsPage() {
                             GH₵ {m.currentYearExpected.toFixed(2)}
                           </td>
                           <td style={{ padding: '12px 14px', textAlign: 'right', fontFamily: 'monospace', color: '#166534', fontWeight: 700 }}>
-                            GH₵ {m.currentYearPaid.toFixed(2)}
+                            <div>GH₵ {m.currentYearPaid.toFixed(2)}</div>
+                            {(m.currentYearAppliedToPast || 0) > 0 && (
+                              <div style={{ fontSize: 10, fontWeight: 600, color: '#64748B', marginTop: 2 }}>
+                                {(m.currentYearAppliedToCurrent || 0) > 0
+                                  ? `→ ${m.currentYearAppliedToPast!.toFixed(0)} past / ${m.currentYearAppliedToCurrent!.toFixed(0)} cur`
+                                  : `→ ${m.currentYearAppliedToPast!.toFixed(2)} to past`}
+                              </div>
+                            )}
                           </td>
                           <td style={{ padding: '12px 14px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 800, color: m.currentYearArrears > 0 ? '#EA580C' : '#166534' }}>
                             GH₵ {m.currentYearArrears.toFixed(2)}

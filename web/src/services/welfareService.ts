@@ -1,7 +1,11 @@
 'use server';
 
 import { createClient, createAdminClient } from '@/lib/supabase/server';
-import { calculateExpectedWelfare, isEligibleWelfareMember } from '@/lib/utils/ksji-logic';
+import {
+  calculateExpectedWelfare,
+  allocateWelfareArrearsFIFO,
+  isEligibleWelfareMember,
+} from '@/lib/utils/ksji-logic';
 import { fetchAllPaginated } from '@/lib/supabase/pagination';
 import { 
   WelfareCategory, 
@@ -189,11 +193,17 @@ export async function getWelfareSummary(): Promise<WelfareSummary> {
       currentMonth,
     });
 
-    const arrears = isSeniorExempt ? 0 : Math.max(0, expectedCumulative - totalPaid);
-    const curArrears = isSeniorExempt ? 0 : Math.max(0, expectedCurrentYear - currentPaid);
-    const pastExpected = Math.max(0, expectedCumulative - expectedCurrentYear);
-    const pastPaid = Math.max(0, totalPaid - currentPaid);
-    const pastArr = isSeniorExempt ? 0 : Math.max(0, pastExpected - pastPaid);
+    const fifo = allocateWelfareArrearsFIFO({
+      expectedCumulative,
+      expectedCurrentYear,
+      totalPaid,
+      currentYearCashPaid: currentPaid,
+      isSeniorExempt,
+    });
+
+    const arrears = fifo.cumulativeArrears;
+    const curArrears = fifo.currentYearArrears;
+    const pastArr = fifo.pastYearsArrears;
 
     if (isSeniorExempt || arrears <= 75.00) {
       activeSubscribers++;
@@ -839,12 +849,20 @@ export async function getWelfareArrearsDetailedReport(): Promise<WelfareArrearsR
 
     const yearlyMap = memberYearlyContribMap.get(m.id) || new Map<number, number>();
     const currentYearPaid = yearlyMap.get(currentYear) || 0;
-    const pastYearsPaid = totalPaid - currentYearPaid;
-    const pastYearsExpected = Math.max(0, expectedCumulative - expectedCurrentYear);
 
-    const pastArr = isSeniorExempt ? 0 : Math.max(0, pastYearsExpected - pastYearsPaid);
-    const curArr = isSeniorExempt ? 0 : Math.max(0, expectedCurrentYear - currentYearPaid);
-    const cumulativeArrears = isSeniorExempt ? 0 : Math.max(0, expectedCumulative - totalPaid);
+    const fifo = allocateWelfareArrearsFIFO({
+      expectedCumulative,
+      expectedCurrentYear,
+      totalPaid,
+      currentYearCashPaid: currentYearPaid,
+      isSeniorExempt,
+    });
+
+    const pastYearsExpected = fifo.pastYearsExpected;
+    const pastYearsPaid = fifo.pastYearsPaid;
+    const pastArr = fifo.pastYearsArrears;
+    const curArr = fifo.currentYearArrears;
+    const cumulativeArrears = fifo.cumulativeArrears;
 
     const isSubscriber = isSeniorExempt || cumulativeArrears <= 75.00;
 
@@ -888,6 +906,8 @@ export async function getWelfareArrearsDetailedReport(): Promise<WelfareArrearsR
       pastYearsArrears: pastArr,
       currentYearExpected: expectedCurrentYear,
       currentYearPaid,
+      currentYearAppliedToPast: fifo.currentYearAppliedToPast,
+      currentYearAppliedToCurrent: fifo.currentYearAppliedToCurrent,
       currentYearArrears: curArr,
       totalExpected: expectedCumulative,
       totalPaid,
