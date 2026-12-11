@@ -1,6 +1,7 @@
 'use server';
 
 import { createAdminClient, createClient } from '@/lib/supabase/server';
+import { fetchAllPaginated } from '@/lib/supabase/pagination';
 import { getGovernanceHubData } from '@/services/governanceService';
 import { sendBulkCommunications } from '@/services/communicationService';
 import {
@@ -41,36 +42,16 @@ export async function getMilestonesAndEligibilityData(options?: {
   const admin = await createAdminClient().catch(() => null);
   const db = admin || (await createClient());
 
-  const [{ data: rawMembers, error: memErr }, governance] = await Promise.all([
-    db
-      .from('members')
-      .select(`
-        id,
-        title,
-        first_name,
-        other_names,
-        surname,
-        phone,
-        mobile,
-        email,
-        status,
-        is_deceased,
-        date_joined,
-        transfer_from,
-        degree1_place,
-        rank,
-        uniform_positions,
-        degrees(id, degree_type, degree_date, degree_place),
-        military(id, is_military, uniform_blessed_date, first_uniform_use_date, current_rank),
-        uniformed_rank_records(id, rank)
-      `)
-      .order('surname', { ascending: true }),
+  const [rawMembers, governance] = await Promise.all([
+    fetchAllPaginated<any>((from, to) =>
+      db
+        .from('members')
+        .select('*, degrees(*), military(*), uniformed_rank_records(*)')
+        .order('surname', { ascending: true })
+        .range(from, to)
+    ),
     getGovernanceHubData().catch(() => null),
   ]);
-
-  if (memErr) {
-    console.error('[milestonesService] Error loading members:', memErr);
-  }
 
   const eligibleMembers = (rawMembers || []).filter((m: any) => !isSystemMember(m));
 
