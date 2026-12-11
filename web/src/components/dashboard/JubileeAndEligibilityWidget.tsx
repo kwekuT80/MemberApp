@@ -166,13 +166,13 @@ export default async function JubileeAndEligibilityWidget() {
                 )}
               </div>
               <div style={{ fontSize: 10, color: '#64748b' }}>
-                {countsByTarget.fourthUniformNeeded > 0 ? 'ready + need uniform' : 'due & uniformed'}
+                {countsByTarget.fourthUniformNeeded > 0 ? 'due + missing uniform date' : '≥ 3 yrs 1st uniform use'}
               </div>
             </div>
             <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: '8px 10px', textAlign: 'center' }}>
               <div style={{ fontSize: 10, fontWeight: 800, color: '#64748b' }}>5th (Noble)</div>
               <div style={{ fontSize: 18, fontWeight: 900, color: '#b45309' }}>{countsByTarget.fifthReady}</div>
-              <div style={{ fontSize: 10, color: '#64748b' }}>BOT eligible</div>
+              <div style={{ fontSize: 10, color: '#64748b' }}>10yr uniform / 15yr svc</div>
             </div>
           </div>
 

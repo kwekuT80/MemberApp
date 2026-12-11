@@ -32,7 +32,7 @@ export default async function MeExemplificationPage() {
   ]);
 
   const enrichedMember = { ...member, degrees };
-  const [eligibility] = computeExemplificationEligibility([enrichedMember]);
+  const eligibilities = computeExemplificationEligibility([enrichedMember]);
   const [upcomingJubilee] = computeJubileeTracker([enrichedMember], { upcomingWindowDays: 365 });
 
   return (
@@ -46,10 +46,11 @@ export default async function MeExemplificationPage() {
         </Link>
 
         {/* Personal Exemplification Eligibility & Jubilee Banner */}
-        {(eligibility || upcomingJubilee) && (
+        {(eligibilities.length > 0 || upcomingJubilee) && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
-            {eligibility && (
+            {eligibilities.map((eligibility) => (
               <div
+                key={eligibility.targetDegree}
                 style={{
                   background: eligibility.readinessStatus === 'ready' ? '#f0fdf4' : '#fffbeb',
                   border: `1.5px solid ${eligibility.readinessStatus === 'ready' ? '#86efac' : '#fcd34d'}`,
@@ -67,7 +68,7 @@ export default async function MeExemplificationPage() {
                   {eligibility.readinessLabel} — {eligibility.reason}
                 </div>
               </div>
-            )}
+            ))}
 
             {upcomingJubilee && (
               <div

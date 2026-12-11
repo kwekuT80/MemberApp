@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import RegistrarShell from '@/components/layout/RegistrarShell';
 import { createClient } from '@/lib/supabase/client';
-import { formatDisplayDate, isSystemMember } from '@/lib/utils/ksji-logic';
+import { formatDisplayDate, isSystemMember, getMemberInitiationRecord } from '@/lib/utils/ksji-logic';
 import Link from 'next/link';
 
 const MONTH_NAMES = [
@@ -151,8 +151,9 @@ export default function ReportsPage() {
       const titleUpper = (member.title || '').toUpperCase();
       const alreadyNoble = titleUpper.includes('N/B') || titleUpper.includes('NOBLE');
       const uniformDate = military?.first_uniform_use_date ? new Date(military.first_uniform_use_date) : null;
-      const joinedDate = member.date_joined ? new Date(member.date_joined) : null;
-      return !has5th && !alreadyNoble && ((uniformDate && uniformDate <= tenYearsAgo) || (joinedDate && joinedDate <= fifteenYearsAgo));
+      const initStr = getMemberInitiationRecord(member).initiationDate || member.date_joined;
+      const joinedDate = initStr ? new Date(initStr) : null;
+      return !has5th && !alreadyNoble && ((uniformDate && uniformDate <= tenYearsAgo) || (joinedDate && !isNaN(joinedDate.getTime()) && joinedDate <= fifteenYearsAgo));
     });
 
     return { el_2nd_3rd, el_4th, el_5th };
@@ -237,8 +238,8 @@ export default function ReportsPage() {
     if (activeTab === 'degrees') {
       const map = {
         el_2nd_3rd: { title: 'Eligible for 2nd & 3rd Degree', list: degreeReportsData.el_2nd_3rd },
-        el_4th: { title: 'Eligible for 4th Degree (Uniform & 3 Yrs)', list: degreeReportsData.el_4th },
-        el_5th: { title: 'Eligible for 5th Degree (Noble / 10+ Yrs)', list: degreeReportsData.el_5th }
+        el_4th: { title: 'Eligible for 4th Degree (≥ 3 Yrs from 1st Uniform Use)', list: degreeReportsData.el_4th },
+        el_5th: { title: 'Eligible for 5th Degree (10+ Yrs 1st Uniform Use OR 15+ Yrs Service)', list: degreeReportsData.el_5th }
       };
       return { ...map[selectedDegreeReport], type: selectedDegreeReport };
     }

@@ -80,9 +80,26 @@ function parseDegreeDates(degrees: any[] = []) {
   return { has2nd, has3rd, date23, date4 };
 }
 
+function getFirstUniformUseDate(member: any): string | null {
+  if (!member) return null;
+  const mil = Array.isArray(member.military)
+    ? member.military
+    : member.military
+    ? [member.military]
+    : [];
+
+  let earliest: string | null = null;
+  for (const m of mil) {
+    if (m?.first_uniform_use_date) {
+      const val = String(m.first_uniform_use_date);
+      if (!earliest || val < earliest) earliest = val;
+    }
+  }
+  return earliest;
+}
+
 function checkHasUniformRecord(member: any): boolean {
   if (!member) return false;
-  if (member.rank && String(member.rank).trim()) return true;
   if (member.uniform_positions && String(member.uniform_positions).trim()) return true;
 
   const mil = Array.isArray(member.military)
@@ -199,21 +216,27 @@ export function computeJubileeTracker(
 
 /**
  * Evaluates active living brothers who are due or approaching eligibility
- * for 2nd/3rd Degree, 4th Degree (Chevalier), or 5th Degree (Noble).
+ * using KSJI Commandery standards:
+ * - 2nd & 3rd Degrees: >= 1 yr from initiation
+ * - 4th Degree (Chevalier): >= 3 yrs from 1st Uniform Use date (`first_uniform_use_date`)
+ * - 5th Degree (Noble): >= 10 yrs from 1st Uniform Use date OR >= 15 yrs total membership service
+ *   (4th Degree is NOT a prerequisite for 5th Degree; both military and non-military paths are checked)
  */
 export function computeExemplificationEligibility(
   members: any[],
   options: {
     minYearsFor2nd3rd?: number;
-    minYearsFor4th?: number;
-    minYearsFor5thFrom4th?: number;
+    minYearsFor4thFromUniform?: number;
+    minYearsFor5thFromUniform?: number;
+    minYearsFor5thFromJoin?: number;
     referenceDate?: Date;
   } = {}
 ): ExemplificationCandidate[] {
   const refDate = options.referenceDate ? new Date(options.referenceDate) : new Date();
   const min23 = options.minYearsFor2nd3rd ?? 1;
-  const min4 = options.minYearsFor4th ?? 3;
-  const min5 = options.minYearsFor5thFrom4th ?? 3;
+  const min4Uniform = options.minYearsFor4thFromUniform ?? 3;
+  const min5Uniform = options.minYearsFor5thFromUniform ?? 10;
+  const min5Join = options.minYearsFor5thFromJoin ?? 15;
 
   const results: ExemplificationCandidate[] = [];
 
@@ -221,96 +244,138 @@ export function computeExemplificationEligibility(
     if (!isEligibleLivingMember(m)) continue;
 
     const degrees = Array.isArray(m.degrees) ? m.degrees : [];
-    const has5th = hasAchieved5thDegree(degrees);
-    if (has5th) continue; // Already reached highest 5th Degree
+    const titleUpper = String(m.title || '').toUpperCase();
+    const alreadyNoble =
+      hasAchieved5thDegree(degrees) ||
+      titleUpper.includes('N/B') ||
+      titleUpper.includes('NOBLE');
 
     const has4th = hasAchieved4thDegree(degrees);
     const { has2nd, has3rd, date23, date4 } = parseDegreeDates(degrees);
     const initRec = getMemberInitiationRecord(m);
     const initiationDate = initRec.initiationDate || m.date_joined || null;
-    if (!initiationDate) continue;
+    const firstUniformUseDate = getFirstUniformUseDate(m);
 
-    const yearsOfService = diffYears(initiationDate, refDate);
-    const hasUniformRecord = checkHasUniformRecord(m);
+    if (!initiationDate && !firstUniformUseDate) continue;
+
+    const yearsOfService = initiationDate ? diffYears(initiationDate, refDate) : 0;
+    const yearsSinceUniform = firstUniformUseDate ? diffYears(firstUniformUseDate, refDate) : null;
+    const hasUniformRecord = Boolean(firstUniformUseDate) || checkHasUniformRecord(m);
     const displayTitle = formatMemberTitle(m.title, degrees);
     const fullName = `${displayTitle} ${m.first_name || ''} ${m.surname || ''}`.replace(/\s+/g, ' ').trim();
 
-    // Case 1: Chevalier -> Eligible for 5th Degree (Noble Temple)
-    if (has4th) {
-      const yearsSince4th = date4 ? diffYears(date4, refDate) : yearsOfService;
-      if (yearsSince4th < min5 - 0.5) continue; // Not close yet
+    const currentLevel: 1 | 2 | 3 | 4 | 5 = alreadyNoble
+      ? 5
+      : has4th
+      ? 4
+      : has3rd
+      ? 3
+      : has2nd
+      ? 2
+      : 1;
+    const currentDegreeLabel = alreadyNoble
+      ? '5th Degree (Noble)'
+      : has4th
+      ? '4th Degree (Chevalier)'
+      : has3rd
+      ? '3rd Degree'
+      : has2nd
+      ? '2nd Degree'
+      : '1st Degree (Initiate)';
 
-      const isDue = yearsSince4th >= min5;
+    // 1. 5th Degree (Noble Temple) — Independent of 4th Degree; check BOTH qualifying paths:
+    //    Path A: >= 10 yrs from 1st Uniform Use Date
+    //    Path B: >= 15 yrs total membership from initiation / joining
+    const uniform5Ready = yearsSinceUniform !== null && yearsSinceUniform >= min5Uniform;
+    const service5Ready = Boolean(initiationDate) && yearsOfService >= min5Join;
+    const uniform5Approaching = yearsSinceUniform !== null && yearsSinceUniform >= min5Uniform - 0.5;
+    const service5Approaching = Boolean(initiationDate) && yearsOfService >= min5Join - 0.5;
+
+    if (!alreadyNoble && (uniform5Ready || service5Ready || uniform5Approaching || service5Approaching)) {
+      const isDue = uniform5Ready || service5Ready;
+      const qualifiedPaths: string[] = [];
+      if (uniform5Ready) {
+        qualifiedPaths.push(`${yearsSinceUniform} yrs since 1st uniform use (≥ ${min5Uniform}-yr path)`);
+      } else if (uniform5Approaching && !isDue) {
+        qualifiedPaths.push(`${yearsSinceUniform} yrs since 1st uniform use (approaching ${min5Uniform}-yr mark)`);
+      }
+      if (service5Ready) {
+        qualifiedPaths.push(`${yearsOfService} yrs total service (≥ ${min5Join}-yr path)`);
+      } else if (service5Approaching && !isDue) {
+        qualifiedPaths.push(`${yearsOfService} yrs total service (approaching ${min5Join}-yr mark)`);
+      }
+
       results.push({
         memberId: m.id,
         fullName,
         displayTitle,
-        currentDegreeLabel: '4th Degree (Chevalier)',
-        currentLevel: 4,
+        currentDegreeLabel,
+        currentLevel,
         targetDegree: '5th_noble',
         targetLabel: '5th Degree (Noble Temple)',
         initiationDate,
-        priorDegreeDate: date4,
+        priorDegreeDate: uniform5Ready ? firstUniformUseDate : (date4 || initiationDate),
         yearsOfService,
-        yearsInCurrentStage: yearsSince4th,
+        yearsInCurrentStage: yearsSinceUniform ?? yearsOfService,
         hasUniformRecord,
         readinessStatus: isDue ? 'ready' : 'approaching',
-        readinessLabel: isDue ? '✅ Eligible for BOT Recommendation' : '⏳ Approaching Eligibility',
-        reason: date4
-          ? `${yearsSince4th} yrs as Chevalier (since ${date4.slice(0, 4)}); ${yearsOfService} yrs total service.`
-          : `${yearsOfService} yrs service as Chevalier (4th Degree date unrecorded).`,
+        readinessLabel: isDue ? '✅ Eligible for BOT Recommendation' : '⏳ Approaching Noble Eligibility',
+        reason: qualifiedPaths.join(' • '),
         phone: m.phone || m.mobile || null,
         email: m.email || null,
       });
-      continue;
     }
 
-    // Case 2: Has 2nd or 3rd Degree -> Evaluate for 4th Degree (Chevalier)
-    if (has3rd || has2nd) {
-      if (yearsOfService < min4 - 0.5) continue;
-
-      const isTenureMet = yearsOfService >= min4;
-      const readinessStatus: ExemplificationCandidate['readinessStatus'] =
-        isTenureMet && hasUniformRecord
-          ? 'ready'
-          : isTenureMet && !hasUniformRecord
-          ? 'uniform_needed'
-          : 'approaching';
-
-      const readinessLabel =
-        readinessStatus === 'ready'
-          ? '✅ Due & Qualified (Uniformed)'
-          : readinessStatus === 'uniform_needed'
-          ? '🥋 Tenure Met — Uniform Needed'
-          : '⏳ Approaching 3-Yr Mark';
-
-      results.push({
-        memberId: m.id,
-        fullName,
-        displayTitle,
-        currentDegreeLabel: has3rd ? '3rd Degree' : '2nd Degree',
-        currentLevel: has3rd ? 3 : 2,
-        targetDegree: '4th_chevalier',
-        targetLabel: '4th Degree (Order of the Chevalier)',
-        initiationDate,
-        priorDegreeDate: date23,
-        yearsOfService,
-        yearsInCurrentStage: date23 ? diffYears(date23, refDate) : yearsOfService,
-        hasUniformRecord,
-        readinessStatus,
-        readinessLabel,
-        reason: hasUniformRecord
-          ? `${yearsOfService} yrs since initiation; Uniform verified on record.`
-          : `${yearsOfService} yrs since initiation; Uniformed rank/blessing record not yet logged.`,
-        phone: m.phone || m.mobile || null,
-        email: m.email || null,
-      });
-      continue;
+    // 2. 4th Degree (Order of the Chevalier) — Measured strictly from 1st Uniform Use date (>= 3 yrs)
+    if (!has4th) {
+      if (yearsSinceUniform !== null && yearsSinceUniform >= min4Uniform - 0.5) {
+        const isDue = yearsSinceUniform >= min4Uniform;
+        results.push({
+          memberId: m.id,
+          fullName,
+          displayTitle,
+          currentDegreeLabel,
+          currentLevel,
+          targetDegree: '4th_chevalier',
+          targetLabel: '4th Degree (Order of the Chevalier)',
+          initiationDate,
+          priorDegreeDate: firstUniformUseDate,
+          yearsOfService,
+          yearsInCurrentStage: yearsSinceUniform,
+          hasUniformRecord: true,
+          readinessStatus: isDue ? 'ready' : 'approaching',
+          readinessLabel: isDue
+            ? '✅ Due (≥ 3 Yrs from 1st Uniform Use)'
+            : '⏳ Approaching 3-Yr Uniform Mark',
+          reason: `${yearsSinceUniform} yrs since 1st uniform use (${String(firstUniformUseDate).slice(0, 4)}).`,
+          phone: m.phone || m.mobile || null,
+          email: m.email || null,
+        });
+      } else if (yearsSinceUniform === null && hasUniformRecord) {
+        results.push({
+          memberId: m.id,
+          fullName,
+          displayTitle,
+          currentDegreeLabel,
+          currentLevel,
+          targetDegree: '4th_chevalier',
+          targetLabel: '4th Degree (Order of the Chevalier)',
+          initiationDate,
+          priorDegreeDate: date23 || initiationDate,
+          yearsOfService,
+          yearsInCurrentStage: 0,
+          hasUniformRecord: true,
+          readinessStatus: 'uniform_needed',
+          readinessLabel: '📅 1st Uniform Use Date Missing',
+          reason: `Uniform/military record present (${yearsOfService} yrs service), but 1st Uniform Use date is not yet recorded.`,
+          phone: m.phone || m.mobile || null,
+          email: m.email || null,
+        });
+      }
     }
 
-    // Case 3: Only 1st Degree -> Evaluate for 2nd & 3rd Degrees
-    // Note: If a brother has 3+ years and NO 2nd/3rd recorded, surface them under 2nd/3rd Degree Catch-Up
-    if (yearsOfService >= min23 - 0.25) {
+    // 3. 2nd & 3rd Degrees — >= 1 yr from initiation (only for 1st Degree brothers missing 2nd/3rd)
+    if (!alreadyNoble && !has4th && !has3rd && !has2nd && initiationDate && yearsOfService >= min23 - 0.25) {
       const isDue = yearsOfService >= min23;
       results.push({
         memberId: m.id,
@@ -334,7 +399,7 @@ export function computeExemplificationEligibility(
     }
   }
 
-  // Sort: Ready first, then Uniform Needed, then Approaching; longest service first within group
+  // Sort: Ready first, then Missing Uniform Date, then Approaching; longest service first within group
   const priority = { ready: 0, uniform_needed: 1, approaching: 2 };
   return results.sort((a, b) => {
     if (priority[a.readinessStatus] !== priority[b.readinessStatus]) {

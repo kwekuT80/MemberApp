@@ -228,10 +228,10 @@ export default function MilestonesClient({ data }: Props) {
 
     setSubject(`KSJI #500: Eligibility Notice for ${targetPhrase}`);
     setSmsBody(
-      `KSJI #500: Dear {memberName}, Commandery records indicate you are eligible for advancement to ${targetPhrase}. Please liaise with the Secretary & Financial Secretary to confirm standing/uniform readiness.`
+      `KSJI #500: Dear {memberName}, Commandery records indicate you are eligible for advancement to ${targetPhrase}. Please liaise with the Secretary & Financial Secretary to confirm your good standing and readiness.`
     );
     setEmailBody(
-      `Dear {memberName},\n\nFraternal greetings in Christ.\n\nA review of St. Margaret-Mary Commandery #500 records shows that you have reached the tenure requirement for advancement to ${targetPhrase}.\n\nPlease contact the Recording Secretary and Financial Secretary to confirm your good standing, uniform readiness (if advancing to the 4th Degree Chevalier Chapter), and registration for the next scheduled exemplification.\n\nFor God and Country,\nKSJI Commandery #500 Secretariat`
+      `Dear {memberName},\n\nFraternal greetings in Christ.\n\nA review of St. Margaret-Mary Commandery #500 records shows that you have reached the eligibility requirement for advancement to ${targetPhrase}.\n\nPlease contact the Recording Secretary and Financial Secretary to confirm your good standing and registration for the next scheduled exemplification.\n\nFor God and Country,\nKSJI Commandery #500 Secretariat`
     );
     setDispatchNotice(null);
     setModalMode('prompt_brothers');
@@ -602,7 +602,7 @@ export default function MilestonesClient({ data }: Props) {
               >
                 <option value="all">All Readiness States</option>
                 <option value="ready">✅ Qualified Now Only</option>
-                <option value="uniform_needed">🥋 Uniform Required Only</option>
+                <option value="uniform_needed">📅 1st Uniform Use Date Missing</option>
                 <option value="approaching">⏳ Approaching Tenure</option>
               </select>
             </div>
@@ -662,8 +662,8 @@ export default function MilestonesClient({ data }: Props) {
           <div style={{ fontSize: 12, color: '#475569', background: '#eff6ff', border: '1px solid #bfdbfe', padding: '10px 16px', borderRadius: 10 }}>
             <strong>KSJI Eligibility Standards Applied:</strong> Active living brothers only •{' '}
             <strong>2nd &amp; 3rd Degrees:</strong> ≥ 1 yr from initiation •{' '}
-            <strong>4th Degree (Chevalier):</strong> ≥ 3 yrs service + 2nd/3rd Degree + Uniform verified •{' '}
-            <strong>5th Degree (Noble):</strong> 4th Degree Chevalier with ≥ 3 yrs post-4th tenure (for BOT consideration).
+            <strong>4th Degree (Chevalier):</strong> ≥ 3 yrs from 1st Uniform Use date •{' '}
+            <strong>5th Degree (Noble):</strong> ≥ 10 yrs from 1st Uniform Use date OR ≥ 15 yrs total service (checks both tracks; 4th Degree not required).
           </div>
 
           {/* Candidates Table */}
