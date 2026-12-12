@@ -64,18 +64,20 @@ export default function WelfareArrearsPage() {
       'Status',
       'Effective Start',
       'Pre-2022 Opening Arrears (GHS)',
-      'Pre-2022 Remaining (GHS)',
-      'Past Years Expected Total (GHS)',
-      'Past Years Settled (GHS)',
-      'Past Years Arrears Total (GHS)',
-      '2026 Expected (GHS)',
+      'Pre-2022 Arrears Remaining (GHS)',
+      '2022-25 Expected (GHS)',
+      '2022-25 Settled (GHS)',
+      '2022-25 Arrears Remaining (GHS)',
+      'Past Arrears Combined (GHS)',
+      '2026 Annual Charge (GHS)',
       '2026 Cash Paid (GHS)',
-      '2026 Applied to Past Arrears (GHS)',
+      '2026 Applied to Pre-2022 (GHS)',
+      '2026 Applied to 2022-25 (GHS)',
       '2026 Applied to 2026 (GHS)',
-      '2026 Arrears (GHS)',
+      '2026 Unpaid Balance (GHS)',
       'Total Expected Cumulative (GHS)',
       'Total Paid Cumulative (GHS)',
-      'Total Cumulative Arrears (GHS)',
+      'Amount Now Due (Total Arrears GHS)',
       'Subscription Standing',
     ];
 
@@ -86,12 +88,14 @@ export default function WelfareArrearsPage() {
       `"${m.joinLabel}"`,
       (m.pre2022OpeningArrears || 0).toFixed(2),
       (m.pre2022Arrears || 0).toFixed(2),
-      m.pastYearsExpected.toFixed(2),
-      m.pastYearsPaid.toFixed(2),
+      (m.past2022ToLastExpected || 0).toFixed(2),
+      (m.past2022ToLastPaid || 0).toFixed(2),
+      (m.past2022ToLastArrears ?? Math.max(0, m.pastYearsArrears - (m.pre2022Arrears || 0))).toFixed(2),
       m.pastYearsArrears.toFixed(2),
       m.currentYearExpected.toFixed(2),
       m.currentYearPaid.toFixed(2),
-      (m.currentYearAppliedToPast || 0).toFixed(2),
+      (m.currentYearAppliedToPre2022 || 0).toFixed(2),
+      (m.currentYearAppliedTo2022ToLast || 0).toFixed(2),
       (m.currentYearAppliedToCurrent || 0).toFixed(2),
       m.currentYearArrears.toFixed(2),
       m.totalExpected.toFixed(2),
@@ -120,7 +124,8 @@ export default function WelfareArrearsPage() {
         <td style="padding: 8px;">${idx + 1}</td>
         <td style="padding: 8px; font-weight: bold;">${m.name}</td>
         <td style="padding: 8px; color: #64748B;">${m.joinLabel}</td>
-        <td style="padding: 8px; text-align: right; font-family: monospace;">GH₵ ${m.pastYearsArrears.toFixed(2)}</td>
+        <td style="padding: 8px; text-align: right; font-family: monospace;">GH₵ ${(m.pre2022Arrears || 0).toFixed(2)}</td>
+        <td style="padding: 8px; text-align: right; font-family: monospace;">GH₵ ${(m.past2022ToLastArrears ?? Math.max(0, m.pastYearsArrears - (m.pre2022Arrears || 0))).toFixed(2)}</td>
         <td style="padding: 8px; text-align: right; font-family: monospace;">GH₵ ${m.currentYearExpected.toFixed(2)}</td>
         <td style="padding: 8px; text-align: right; font-family: monospace; color: #166534;">GH₵ ${m.currentYearPaid.toFixed(2)}</td>
         <td style="padding: 8px; text-align: right; font-family: monospace; color: ${m.currentYearArrears > 0 ? '#DC2626' : '#166534'};">GH₵ ${m.currentYearArrears.toFixed(2)}</td>
@@ -216,11 +221,12 @@ export default function WelfareArrearsPage() {
                 <th>#</th>
                 <th>Member Name</th>
                 <th>Effective Start</th>
-                <th style="text-align: right;">Past Arrears (2022-25)</th>
-                <th style="text-align: right;">2026 Expected</th>
+                <th style="text-align: right;">Pre-2022 Arrears</th>
+                <th style="text-align: right;">2022–25 Arrears</th>
+                <th style="text-align: right;">2026 Charge</th>
                 <th style="text-align: right;">2026 Paid</th>
-                <th style="text-align: right;">2026 Arrears</th>
-                <th style="text-align: right;">Cumulative Arrears</th>
+                <th style="text-align: right;">2026 Unpaid</th>
+                <th style="text-align: right;">Amount Now Due</th>
                 <th style="text-align: center;">Standing</th>
               </tr>
             </thead>
@@ -394,7 +400,7 @@ export default function WelfareArrearsPage() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                   <div>
                     <div style={{ fontSize: 12, fontWeight: 800, textTransform: 'uppercase', color: '#DC2626', letterSpacing: '0.5px' }}>
-                      Total Cumulative Arrears
+                      Total Amount Now Due
                     </div>
                     <div style={{ fontSize: 24, fontWeight: 900, color: '#0F172A', fontFamily: 'monospace', marginTop: 6 }}>
                       GH₵ {report.summary.totalCumulativeArrears.toLocaleString('en-US', { minimumFractionDigits: 2 })}
@@ -437,7 +443,9 @@ export default function WelfareArrearsPage() {
                   <span style={{ fontSize: 24 }}>🏛️</span>
                 </div>
                 <div style={{ fontSize: 12, color: '#64748B', marginTop: 10 }}>
-                  Unpaid dues carried forward from pre-2026 (incl. GH₵ {(report.summary.totalPre2022RemainingArrears || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} pre-2022)
+                  2022–2025: <strong>GH₵ {(report.summary.total2022ToLastArrears ?? (report.summary.pastYearsArrears - (report.summary.totalPre2022RemainingArrears || 0))).toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong>
+                  {' · '}
+                  Pre-2022: <strong>GH₵ {(report.summary.totalPre2022RemainingArrears || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong>
                 </div>
               </div>
 
@@ -546,7 +554,7 @@ export default function WelfareArrearsPage() {
                     👥 Member Arrears Breakdown Ledger
                   </h3>
                   <p style={{ fontSize: 13, color: '#64748B', margin: '4px 0 0' }}>
-                    Individual member arrears split by Pre-2026 Rollover (Pre-2022 + 2022–2025) and 2026 obligations (FIFO: Pre-2022 cleared first, then 2022–25, then 2026)
+                    Complete 3-tier member aging: Pre-2022 Brought-Forward, 2022–2025 Digital Era, and 2026 Current Year (FIFO: Pre-2022 cleared first, then 2022–25, then 2026)
                   </p>
                 </div>
 
@@ -666,23 +674,38 @@ export default function WelfareArrearsPage() {
                     <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', color: '#475569', textAlign: 'left' }}>
                       <th style={{ padding: '12px 14px' }}>Member</th>
                       <th style={{ padding: '12px 14px' }}>Effective Start</th>
-                      <th style={{ padding: '12px 14px', textAlign: 'right' }}>Past Arrears (Pre-2026)</th>
-                      <th style={{ padding: '12px 14px', textAlign: 'right' }}>2026 Expected</th>
+                      <th style={{ padding: '12px 14px', textAlign: 'right' }}>Pre-2022 Arrears</th>
+                      <th style={{ padding: '12px 14px', textAlign: 'right' }}>2022–25 Arrears</th>
+                      <th style={{ padding: '12px 14px', textAlign: 'right' }}>
+                        <div>2026 Charge</div>
+                        <div style={{ fontSize: 10, fontWeight: 500, color: '#94A3B8' }}>(gross bill)</div>
+                      </th>
                       <th style={{ padding: '12px 14px', textAlign: 'right' }}>2026 Paid</th>
-                      <th style={{ padding: '12px 14px', textAlign: 'right' }}>2026 Arrears</th>
-                      <th style={{ padding: '12px 14px', textAlign: 'right' }}>Total Cumulative Arrears</th>
+                      <th style={{ padding: '12px 14px', textAlign: 'right' }}>
+                        <div>2026 Unpaid</div>
+                        <div style={{ fontSize: 10, fontWeight: 500, color: '#94A3B8' }}>(2026 arrears)</div>
+                      </th>
+                      <th style={{ padding: '12px 14px', textAlign: 'right', background: '#FFF1F2', color: '#9F1239' }}>
+                        <div>Amount Now Due</div>
+                        <div style={{ fontSize: 10, fontWeight: 600, color: '#BE123C' }}>(Pre-22 + 22–25 + 26)</div>
+                      </th>
                       <th style={{ padding: '12px 14px', textAlign: 'center' }}>Standing</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredMembers.length === 0 ? (
                       <tr>
-                        <td colSpan={8} style={{ padding: 32, textAlign: 'center', color: '#94A3B8' }}>
+                        <td colSpan={9} style={{ padding: 32, textAlign: 'center', color: '#94A3B8' }}>
                           No members match the selected filter.
                         </td>
                       </tr>
                     ) : (
-                      filteredMembers.map(m => (
+                      filteredMembers.map(m => {
+                        const arr2022To25 = m.past2022ToLastArrears ?? Math.max(0, m.pastYearsArrears - (m.pre2022Arrears || 0));
+                        const open2022To25 = m.past2022ToLastOpeningArrears ?? arr2022To25;
+                        const pre22Rem = m.pre2022Arrears || 0;
+                        const pre22Open = m.pre2022OpeningArrears || 0;
+                        return (
                         <tr key={m.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
                           <td style={{ padding: '12px 14px', fontWeight: 700, color: '#0F172A' }}>
                             {m.title} {m.name}
@@ -690,20 +713,20 @@ export default function WelfareArrearsPage() {
                           <td style={{ padding: '12px 14px', color: '#64748B', fontSize: 12 }}>
                             {m.joinLabel}
                           </td>
-                          <td style={{ padding: '12px 14px', textAlign: 'right', fontFamily: 'monospace', color: m.pastYearsArrears > 0 ? '#DC2626' : '#64748B' }}>
-                            <div>GH₵ {m.pastYearsArrears.toFixed(2)}</div>
+                          <td style={{ padding: '12px 14px', textAlign: 'right', fontFamily: 'monospace', color: pre22Rem > 0 ? '#DC2626' : '#64748B' }}>
+                            <div>GH₵ {pre22Rem.toFixed(2)}</div>
                             {!m.isSeniorExempt && (
                               <div style={{ fontSize: 10, color: '#64748B', marginTop: 2 }}>
-                                {(m.pre2022OpeningArrears || 0) > 0 && (
+                                {pre22Open > 0 && (
                                   <span style={{ marginRight: 6 }}>
-                                    Pre-22 open: GH₵ {(m.pre2022OpeningArrears || 0).toFixed(0)} ({(m.pre2022Arrears || 0).toFixed(0)} left)
+                                    Open: GH₵ {pre22Open.toFixed(0)}
                                   </span>
                                 )}
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setEditingMemberId(m.id);
-                                    setSingleAmount((m.pre2022OpeningArrears || 0) > 0 ? String(m.pre2022OpeningArrears) : '');
+                                    setSingleAmount(pre22Open > 0 ? String(pre22Open) : '');
                                     setSingleNotes(m.openingNotes || '');
                                   }}
                                   style={{
@@ -717,8 +740,16 @@ export default function WelfareArrearsPage() {
                                     fontWeight: 700,
                                   }}
                                 >
-                                  {(m.pre2022OpeningArrears || 0) > 0 ? 'Edit Pre-22' : '+ Pre-22 Bal'}
+                                  {pre22Open > 0 ? 'Edit' : '+ Pre-22'}
                                 </button>
+                              </div>
+                            )}
+                          </td>
+                          <td style={{ padding: '12px 14px', textAlign: 'right', fontFamily: 'monospace', color: arr2022To25 > 0 ? '#DC2626' : '#64748B' }}>
+                            <div>GH₵ {arr2022To25.toFixed(2)}</div>
+                            {open2022To25 > arr2022To25 && (
+                              <div style={{ fontSize: 10, color: '#64748B', marginTop: 2 }}>
+                                Open: GH₵ {open2022To25.toFixed(2)}
                               </div>
                             )}
                           </td>
@@ -729,16 +760,18 @@ export default function WelfareArrearsPage() {
                             <div>GH₵ {m.currentYearPaid.toFixed(2)}</div>
                             {(m.currentYearAppliedToPast || 0) > 0 && (
                               <div style={{ fontSize: 10, fontWeight: 600, color: '#64748B', marginTop: 2 }}>
-                                {(m.currentYearAppliedToCurrent || 0) > 0
-                                  ? `→ ${m.currentYearAppliedToPast!.toFixed(0)} past / ${m.currentYearAppliedToCurrent!.toFixed(0)} cur`
-                                  : `→ ${m.currentYearAppliedToPast!.toFixed(2)} to past`}
+                                {[
+                                  (m.currentYearAppliedToPre2022 || 0) > 0 ? `${m.currentYearAppliedToPre2022!.toFixed(0)} pre-22` : '',
+                                  (m.currentYearAppliedTo2022ToLast || 0) > 0 ? `${m.currentYearAppliedTo2022ToLast!.toFixed(0)} (22–25)` : '',
+                                  (m.currentYearAppliedToCurrent || 0) > 0 ? `${m.currentYearAppliedToCurrent!.toFixed(0)} (26)` : '',
+                                ].filter(Boolean).join(' / ')}
                               </div>
                             )}
                           </td>
                           <td style={{ padding: '12px 14px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 800, color: m.currentYearArrears > 0 ? '#EA580C' : '#166534' }}>
                             GH₵ {m.currentYearArrears.toFixed(2)}
                           </td>
-                          <td style={{ padding: '12px 14px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 900, fontSize: 14, color: m.cumulativeArrears > 0 ? '#DC2626' : '#166534' }}>
+                          <td style={{ padding: '12px 14px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 900, fontSize: 14, background: m.cumulativeArrears > 0 ? '#FFF1F2' : '#F0FDF4', color: m.cumulativeArrears > 0 ? '#BE123C' : '#166534' }}>
                             GH₵ {m.cumulativeArrears.toFixed(2)}
                           </td>
                           <td style={{ padding: '12px 14px', textAlign: 'center' }}>
@@ -755,7 +788,8 @@ export default function WelfareArrearsPage() {
                             </span>
                           </td>
                         </tr>
-                      ))
+                        );
+                      })
                     )}
                   </tbody>
                 </table>

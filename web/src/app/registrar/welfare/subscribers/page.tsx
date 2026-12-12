@@ -189,7 +189,7 @@ export default function WelfareSubscribersPage() {
       'Total Contributed (GHc)',
       `${currentYear} Paid (GHc)`,
       'Expected To-Date (GHc)',
-      'Cumulative Arrears (GHc)',
+      'Amount Now Due (GHc)',
       'Subscription Status'
     ];
     const rows = filtered.map(s => [
@@ -293,8 +293,8 @@ export default function WelfareSubscribersPage() {
                   <th style={{ padding: '14px 16px' }}>Effective From</th>
                   <th style={{ padding: '14px 16px' }}>Total Paid (All-Time)</th>
                   <th style={{ padding: '14px 16px' }}>{currentYear} Paid</th>
-                  <th style={{ padding: '14px 16px' }}>Expected (To-Date)</th>
-                  <th style={{ padding: '14px 16px' }}>Cumulative Arrears</th>
+                  <th style={{ padding: '14px 16px' }}>Total Expected (To-Date)</th>
+                  <th style={{ padding: '14px 16px', background: '#FFF1F2', color: '#9F1239' }}>Amount Now Due</th>
                   <th style={{ padding: '14px 16px' }}>Status</th>
                 </tr>
               </thead>

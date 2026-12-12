@@ -128,12 +128,18 @@ export interface WelfareMemberArrearsItem {
   pastYearsExpected: number;
   pastYearsPaid: number;
   pastYearsArrears: number;
+  past2022ToLastExpected?: number;
+  past2022ToLastPaid?: number;
+  past2022ToLastOpeningArrears?: number;
+  past2022ToLastArrears?: number;
   pre2022OpeningArrears?: number;
   pre2022Paid?: number;
   pre2022Arrears?: number;
   openingNotes?: string | null;
   currentYearExpected: number;
   currentYearPaid: number;
+  currentYearAppliedToPre2022?: number;
+  currentYearAppliedTo2022ToLast?: number;
   currentYearAppliedToPast?: number;
   currentYearAppliedToCurrent?: number;
   currentYearArrears: number;
@@ -148,6 +154,7 @@ export interface WelfareArrearsReport {
     totalCumulativeArrears: number;
     currentYearArrears: number;
     pastYearsArrears: number;
+    total2022ToLastArrears?: number;
     totalPre2022OpeningArrears?: number;
     totalPre2022RemainingArrears?: number;
     totalExpectedCumulative: number;

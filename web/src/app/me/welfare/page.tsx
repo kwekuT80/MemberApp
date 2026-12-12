@@ -148,13 +148,21 @@ export default function MemberWelfarePage() {
             </div>
 
             <div>
-              <div style={{ fontSize: 11, color: '#94A3B8', fontWeight: 800 }}>CUMULATIVE ARREARS (FIFO)</div>
+              <div style={{ fontSize: 11, color: '#FDE68A', fontWeight: 800 }}>AMOUNT NOW DUE</div>
               <div style={{ fontSize: 22, fontWeight: 900, color: currentArrears > 0 ? '#F87171' : '#34D399', fontFamily: 'monospace' }}>
                 GH₵ {currentArrears.toLocaleString('en-US', { minimumFractionDigits: 2 })}
               </div>
-              {openingPre2022 > 0 && (
+              {!isSeniorExempt && currentArrears > 0 ? (
                 <div style={{ fontSize: 10.5, color: '#CBD5E1', marginTop: 3 }}>
-                  Includes pre-2022 opening bal. (GH₵ {openingPre2022.toFixed(2)})
+                  {[
+                    fifo.pre2022Arrears > 0 ? `Pre-22: GH₵ ${fifo.pre2022Arrears.toFixed(0)}` : '',
+                    fifo.past2022ToLastArrears > 0 ? `22–25: GH₵ ${fifo.past2022ToLastArrears.toFixed(0)}` : '',
+                    fifo.currentYearArrears > 0 ? `${currentYear}: GH₵ ${fifo.currentYearArrears.toFixed(0)}` : '',
+                  ].filter(Boolean).join(' · ')}
+                </div>
+              ) : (
+                <div style={{ fontSize: 10.5, color: '#A7F3D0', marginTop: 3 }}>
+                  {isSeniorExempt ? '80+ Senior Exempt' : 'All welfare dues up to date'}
                 </div>
               )}
             </div>

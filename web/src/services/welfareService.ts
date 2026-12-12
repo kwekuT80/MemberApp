@@ -1016,6 +1016,7 @@ export async function getWelfareArrearsDetailedReport(): Promise<WelfareArrearsR
   let pastYearsArrears = 0;
   let totalPre2022OpeningArrears = 0;
   let totalPre2022RemainingArrears = 0;
+  let total2022ToLastArrears = 0;
   let totalExpectedCumulative = 0;
   let totalPaidCumulative = 0;
   let activeSubscribersCount = 0;
@@ -1075,6 +1076,7 @@ export async function getWelfareArrearsDetailedReport(): Promise<WelfareArrearsR
       pastYearsArrears += pastArr;
       totalPre2022OpeningArrears += fifo.pre2022OpeningArrears;
       totalPre2022RemainingArrears += fifo.pre2022Arrears;
+      total2022ToLastArrears += fifo.past2022ToLastArrears;
       if (cumulativeArrears > 75.00) {
         delinquentCount++;
       }
@@ -1105,12 +1107,18 @@ export async function getWelfareArrearsDetailedReport(): Promise<WelfareArrearsR
       pastYearsExpected,
       pastYearsPaid,
       pastYearsArrears: pastArr,
+      past2022ToLastExpected: fifo.past2022ToLastExpected,
+      past2022ToLastPaid: fifo.past2022ToLastPaid,
+      past2022ToLastOpeningArrears: fifo.past2022ToLastOpeningArrears,
+      past2022ToLastArrears: fifo.past2022ToLastArrears,
       pre2022OpeningArrears: fifo.pre2022OpeningArrears,
       pre2022Paid: fifo.pre2022Paid,
       pre2022Arrears: fifo.pre2022Arrears,
       openingNotes: openingEntry?.notes || null,
       currentYearExpected: expectedCurrentYear,
       currentYearPaid,
+      currentYearAppliedToPre2022: fifo.currentYearAppliedToPre2022,
+      currentYearAppliedTo2022ToLast: fifo.currentYearAppliedTo2022ToLast,
       currentYearAppliedToPast: fifo.currentYearAppliedToPast,
       currentYearAppliedToCurrent: fifo.currentYearAppliedToCurrent,
       currentYearArrears: curArr,
@@ -1190,6 +1198,7 @@ export async function getWelfareArrearsDetailedReport(): Promise<WelfareArrearsR
       totalCumulativeArrears,
       currentYearArrears,
       pastYearsArrears,
+      total2022ToLastArrears,
       totalPre2022OpeningArrears,
       totalPre2022RemainingArrears,
       totalExpectedCumulative,
