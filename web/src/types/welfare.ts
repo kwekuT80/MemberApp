@@ -133,8 +133,11 @@ export interface WelfareMemberArrearsItem {
   past2022ToLastOpeningArrears?: number;
   past2022ToLastArrears?: number;
   pre2022OpeningArrears?: number;
+  pre2022AtStartOfYear?: number;
   pre2022Paid?: number;
   pre2022Arrears?: number;
+  priorCreditCarriedIn?: number;
+  totalIndebtedness?: number;
   openingNotes?: string | null;
   currentYearExpected: number;
   currentYearPaid: number;

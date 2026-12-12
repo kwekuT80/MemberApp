@@ -1676,12 +1676,15 @@ export function calculateExpectedWelfare(params: MemberWelfareCalculationParams)
 
 export interface WelfareFifoAllocationResult {
   pre2022OpeningArrears: number;
+  pre2022AtStartOfYear: number;
   pre2022Paid: number;
   pre2022Arrears: number;
   past2022ToLastExpected: number;
   past2022ToLastPaid: number;
   past2022ToLastOpeningArrears: number;
   past2022ToLastArrears: number;
+  priorCreditCarriedIn: number;
+  totalIndebtedness: number;
   pastYearsExpected: number;
   pastYearsPaid: number;
   pastYearsArrears: number;
@@ -1725,12 +1728,15 @@ export function allocateWelfareArrearsFIFO(params: {
   if (isSeniorExempt) {
     return {
       pre2022OpeningArrears: 0,
+      pre2022AtStartOfYear: 0,
       pre2022Paid: 0,
       pre2022Arrears: 0,
       past2022ToLastExpected: 0,
       past2022ToLastPaid: 0,
       past2022ToLastOpeningArrears: 0,
       past2022ToLastArrears: 0,
+      priorCreditCarriedIn: 0,
+      totalIndebtedness: 0,
       pastYearsExpected: 0,
       pastYearsPaid: 0,
       pastYearsArrears: 0,
@@ -1756,11 +1762,16 @@ export function allocateWelfareArrearsFIFO(params: {
 
   // Opening balances entering current calendar year (before currentYearCashPaid)
   const historicalCashPaid = Math.max(0, totalPaid - currentYearCashPaid);
-  const openingPre2022AtStartOfYear = Math.max(0, pre2022Opening - historicalCashPaid);
+  const pre2022AtStartOfYear = Math.max(0, pre2022Opening - historicalCashPaid);
   const remainingHistoricalAfterPre22 = Math.max(0, historicalCashPaid - pre2022Opening);
   const past2022ToLastOpeningArrears = Math.max(0, past2022ToLastExpected - remainingHistoricalAfterPre22);
+  const priorCreditCarriedIn = Math.max(0, historicalCashPaid - pastYearsExpected);
+  const totalIndebtedness = Math.max(
+    0,
+    pre2022AtStartOfYear + past2022ToLastOpeningArrears - priorCreditCarriedIn + expectedCurrentYear
+  );
 
-  const currentYearAppliedToPre2022 = Math.min(currentYearCashPaid, openingPre2022AtStartOfYear);
+  const currentYearAppliedToPre2022 = Math.min(currentYearCashPaid, pre2022AtStartOfYear);
   const cashAfterPre22 = Math.max(0, currentYearCashPaid - currentYearAppliedToPre2022);
   const currentYearAppliedTo2022ToLast = Math.min(cashAfterPre22, past2022ToLastOpeningArrears);
   const currentYearAppliedToPast = currentYearAppliedToPre2022 + currentYearAppliedTo2022ToLast;
@@ -1774,12 +1785,15 @@ export function allocateWelfareArrearsFIFO(params: {
 
   return {
     pre2022OpeningArrears: pre2022Opening,
+    pre2022AtStartOfYear,
     pre2022Paid,
     pre2022Arrears,
     past2022ToLastExpected,
     past2022ToLastPaid,
     past2022ToLastOpeningArrears,
     past2022ToLastArrears,
+    priorCreditCarriedIn,
+    totalIndebtedness,
     pastYearsExpected,
     pastYearsPaid,
     pastYearsArrears,
