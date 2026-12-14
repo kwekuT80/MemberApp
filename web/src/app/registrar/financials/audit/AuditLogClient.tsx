@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { getAuditLog, type AuditAction } from '@/services/auditService';
+import type { SafeAuditEntry } from '@/lib/utils/auditJournal';
 import { createClient } from '@/lib/supabase/client';
 import { formatDisplayDate } from '@/lib/utils/ksji-logic';
 
@@ -24,11 +25,12 @@ const ACTION_COLORS: Record<AuditAction, string> = {
 };
 
 export default function AuditLogClient() {
-  const [entries, setEntries] = useState<any[]>([]);
+  const [entries, setEntries] = useState<SafeAuditEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterAction, setFilterAction] = useState<string>('');
   const [filterMemberId, setFilterMemberId] = useState('');
   const [members, setMembers] = useState<any[]>([]);
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
 
   useEffect(() => {
     loadData();
@@ -55,7 +57,7 @@ export default function AuditLogClient() {
         memberId: activeMemberId || undefined,
         limit: 500,
       });
-      setEntries(data as any[]);
+      setEntries(data);
     } finally {
       setLoading(false);
     }
@@ -74,16 +76,13 @@ export default function AuditLogClient() {
 
     const rows = entries.map(entry => {
       const actionLabel = ACTION_LABELS[entry.action as AuditAction] || entry.action;
-      const memberName = entry.members ? `${entry.members.first_name} ${entry.members.surname}` : '—';
-      const changedBy = entry.profiles?.email || entry.changed_by_email || 'System';
-      const details = entry.entity_type === 'payment' ? `Payment ID: ${entry.entity_id}` : '—';
 
       return [
-        new Date(entry.changed_at).toLocaleString(),
+        new Date(entry.changedAt).toLocaleString(),
         actionLabel,
-        memberName,
-        changedBy,
-        details
+        entry.targetMember,
+        entry.executedBy,
+        entry.summaryLine,
       ];
     });
 
@@ -113,19 +112,16 @@ export default function AuditLogClient() {
     }
 
     const rowsHtml = entries.map(entry => {
-      const timestamp = new Date(entry.changed_at).toLocaleString();
+      const timestamp = new Date(entry.changedAt).toLocaleString();
       const actionLabel = ACTION_LABELS[entry.action as AuditAction] || entry.action;
-      const memberName = entry.members ? `${entry.members.first_name} ${entry.members.surname}` : '—';
-      const changedBy = entry.profiles?.email || entry.changed_by_email || 'System';
-      const details = entry.entity_type === 'payment' ? `#${entry.entity_id.toString().slice(-6)}` : '—';
 
       return `
         <tr>
           <td>${timestamp}</td>
           <td><strong>${actionLabel}</strong></td>
-          <td>${memberName}</td>
-          <td>${changedBy}</td>
-          <td style="font-family: monospace; font-size: 11px;">${details}</td>
+          <td>${entry.targetMember}</td>
+          <td>${entry.executedBy}</td>
+          <td style="font-size: 11px;">${entry.summaryLine}</td>
         </tr>
       `;
     }).join('');
@@ -272,32 +268,80 @@ export default function AuditLogClient() {
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Timestamp</th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Action</th>
                 <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Member</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Changed By</th>
-                <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Change Details</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Executed By</th>
+                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Journal Summary</th>
+                <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Details</th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {entries.map((entry: any) => (
-                <tr key={entry.id} className="hover:bg-gray-50">
-                  <td className="px-4 py-3 text-sm text-gray-600 whitespace-nowrap">
-                    {formatDisplayDate(entry.changed_at)} {new Date(entry.changed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className={`inline-block px-2 py-1 rounded-full text-xs font-medium ${ACTION_COLORS[entry.action as AuditAction] || 'bg-gray-100 text-gray-800'}`}>
-                      {ACTION_LABELS[entry.action as AuditAction] || entry.action}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-sm">
-                    {entry.members ? `${entry.members.first_name} ${entry.members.surname}` : '—'}
-                  </td>
-                  <td className="px-4 py-3 text-sm text-gray-600">
-                    {entry.profiles?.email || entry.changed_by_email || 'System'}
-                  </td>
-                  <td className="px-4 py-3 text-right text-xs font-mono text-gray-500 whitespace-nowrap">
-                    {entry.entity_type === 'payment' && `#${entry.entity_id.toString().slice(-6)}`}
-                  </td>
-                </tr>
-              ))}
+              {entries.map((entry) => {
+                const isExpanded = expandedKey === entry.key;
+                const hasDetails =
+                  entry.previousDetails.length > 0 || entry.recordedDetails.length > 0 || Boolean(entry.reason);
+                return (
+                  <React.Fragment key={entry.key}>
+                    <tr className="hover:bg-gray-50">
+                      <td className="px-4 py-3 text-sm text-gray-600 whitespace-nowrap">
+                        {formatDisplayDate(entry.changedAt)} {new Date(entry.changedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className={`inline-block px-2 py-1 rounded-full text-xs font-medium ${ACTION_COLORS[entry.action as AuditAction] || 'bg-gray-100 text-gray-800'}`}>
+                          {ACTION_LABELS[entry.action as AuditAction] || entry.action}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-sm font-medium text-gray-900">
+                        {entry.targetMember}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-gray-700 font-medium">
+                        {entry.executedBy}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-gray-600 max-w-md">
+                        {entry.summaryLine}
+                      </td>
+                      <td className="px-4 py-3 text-right text-xs whitespace-nowrap">
+                        {hasDetails ? (
+                          <button
+                            onClick={() => setExpandedKey(isExpanded ? null : entry.key)}
+                            className="text-blue-600 font-semibold hover:underline"
+                          >
+                            {isExpanded ? 'Hide ▲' : 'View ▼'}
+                          </button>
+                        ) : '—'}
+                      </td>
+                    </tr>
+                    {isExpanded && hasDetails && (
+                      <tr className="bg-slate-50">
+                        <td colSpan={6} className="px-6 py-4">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                            {entry.previousDetails.length > 0 && (
+                              <div className="bg-rose-50 border border-rose-200 rounded-lg p-3">
+                                <div className="font-bold text-rose-800 mb-2">Previous Record</div>
+                                {entry.previousDetails.map((d, i) => (
+                                  <div key={i} className="flex justify-between py-0.5">
+                                    <span className="text-rose-900 font-medium">{d.label}:</span>
+                                    <span className="text-slate-900 font-semibold">{d.value}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                            {entry.recordedDetails.length > 0 && (
+                              <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3">
+                                <div className="font-bold text-emerald-800 mb-2">Recorded Update</div>
+                                {entry.recordedDetails.map((d, i) => (
+                                  <div key={i} className="flex justify-between py-0.5">
+                                    <span className="text-emerald-900 font-medium">{d.label}:</span>
+                                    <span className="text-slate-900 font-semibold">{d.value}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
+                );
+              })}
             </tbody>
           </table>
         </div>

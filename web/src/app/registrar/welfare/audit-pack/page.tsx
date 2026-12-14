@@ -367,24 +367,17 @@ export default function WelfareAuditPackPage() {
             </table>
           </section>
 
-          {/* Section IV: Audit Sign-Off */}
-          <section style={{ marginTop: 40, borderTop: '1px solid #CBD5E1', paddingTop: 24 }}>
-            <h2 style={sectionHeading}>IV. Verification & Officer Attestation</h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 24, marginTop: 24 }}>
-              <div>
-                <div style={{ borderBottom: '1px solid #475569', height: 32 }} />
-                <div style={{ fontSize: 12, fontWeight: 800, marginTop: 6, color: '#0F172A' }}>Welfare Treasurer</div>
-                <div style={{ fontSize: 11, color: '#64748B' }}>Prepared & Reconciled</div>
+          {/* Section IV: Electronic Issuance & Validity */}
+          <section style={{ marginTop: 36, borderTop: '2px dashed #CBD5E1', paddingTop: 20 }}>
+            <div style={{ background: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: 10, padding: '16px 20px', textAlign: 'center' }}>
+              <div style={{ fontSize: 13, fontWeight: 900, color: '#0F172A' }}>
+                Issued Electronically by the Welfare Treasurer
               </div>
-              <div>
-                <div style={{ borderBottom: '1px solid #475569', height: 32 }} />
-                <div style={{ fontSize: 12, fontWeight: 800, marginTop: 6, color: '#0F172A' }}>Financial Secretary / Registrar</div>
-                <div style={{ fontSize: 11, color: '#64748B' }}>Verified Against Commandery Roll</div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#475569', marginTop: 4 }}>
+                Official Soft-Copy Welfare Report • Valid without physical signature
               </div>
-              <div>
-                <div style={{ borderBottom: '1px solid #475569', height: 32 }} />
-                <div style={{ fontSize: 12, fontWeight: 800, marginTop: 6, color: '#0F172A' }}>Worthy President / Chairman BOT</div>
-                <div style={{ fontSize: 11, color: '#64748B' }}>Approved for Commandery Archive</div>
+              <div style={{ fontSize: 11, color: '#64748B', marginTop: 4 }}>
+                Compiled from verified KSJI Commandery #500 Supabase records • {new Date().toLocaleString('en-GB')}
               </div>
             </div>
           </section>

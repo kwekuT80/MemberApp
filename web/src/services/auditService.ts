@@ -1,5 +1,6 @@
 'use server';
 import { createClient } from '@/lib/supabase/server';
+import { buildSafeAuditEntry, resolveOfficerMaps, type SafeAuditEntry } from '@/lib/utils/auditJournal';
 
 export type AuditAction = 'payment_amount_change' | 'rate_change' | 'assessment_edit' | 'payment_delete' | 'payment_reclassify_to_dues' | 'payment_reclassify_to_welfare';
 export type EntityType = 'payment' | 'rate' | 'assessment';
@@ -46,9 +47,14 @@ export async function getAuditLog(filters?: {
   let query = supabase
     .from('financial_audit_log')
     .select(`
-      *,
-      members:member_id (first_name, surname),
-      profiles:changed_by (email)
+      action,
+      entity_type,
+      member_id,
+      old_values,
+      new_values,
+      changed_by,
+      changed_at,
+      members:member_id (title, first_name, surname)
     `);
 
   if (filters?.action) {
@@ -67,5 +73,25 @@ export async function getAuditLog(filters?: {
   const limit = filters?.limit ?? 100;
   const { data, error } = await query.order('changed_at', { ascending: false }).limit(limit);
   if (error) throw error;
-  return data || [];
+  const rows = data || [];
+
+  const { nameByUserId, nameByEmail } = await resolveOfficerMaps(
+    supabase,
+    rows.map((r: any) => r.changed_by)
+  );
+
+  return rows.map((row: any, idx: number): SafeAuditEntry => {
+    const m = Array.isArray(row.members) ? row.members[0] : row.members;
+    const targetMember = m
+      ? `${m.title ? m.title + ' ' : ''}${m.first_name || ''} ${m.surname || ''}`.replace(/\s+/g, ' ').trim()
+      : '—';
+
+    return buildSafeAuditEntry({
+      row,
+      index: idx,
+      targetMember,
+      nameByUserId,
+      nameByEmail,
+    });
+  });
 }

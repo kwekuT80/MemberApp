@@ -330,7 +330,7 @@ export default async function WelfareDashboardPage() {
             <div style={{ fontSize: 28, marginBottom: 12 }}>📑</div>
             <div style={{ fontWeight: 800, fontSize: 16, color: '#0F172A' }}>Executive Welfare Audit Pack</div>
             <div style={{ fontSize: 13, color: '#64748B', marginTop: 4 }}>
-              Printable multi-year reconciliation statement, 80+ exemptions, FIFO arrears & officer sign-off pack.
+              Printable multi-year reconciliation statement, 80+ exemptions, FIFO arrears &amp; electronic attestation.
             </div>
             <div style={{ marginTop: 16, fontWeight: 800, color: '#D97706', fontSize: 13 }}>
               Open Printable Audit Pack →

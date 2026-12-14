@@ -7,6 +7,7 @@ import {
   isEligibleWelfareMember,
 } from '@/lib/utils/ksji-logic';
 import { fetchAllPaginated } from '@/lib/supabase/pagination';
+import { buildSafeAuditEntry, resolveOfficerMaps, type SafeAuditEntry } from '@/lib/utils/auditJournal';
 import { 
   WelfareCategory, 
   WelfareContribution, 
@@ -744,11 +745,11 @@ export async function getWelfareAuditLog(filters?: {
   action?: string;
   memberId?: string;
   limit?: number;
-}): Promise<WelfareAuditEntry[]> {
+}): Promise<SafeAuditEntry[]> {
   const supabase = await createClient();
   let query = supabase
     .from('welfare_audit_log')
-    .select('*, members:member_id (first_name, surname), profiles:changed_by (email)')
+    .select('action, entity_type, member_id, old_values, new_values, changed_by, changed_at, members:member_id (title, first_name, surname)')
     .order('changed_at', { ascending: false });
 
   if (filters?.action) {
@@ -763,7 +764,31 @@ export async function getWelfareAuditLog(filters?: {
 
   const { data, error } = await query;
   if (error) throw error;
-  return data || [];
+  const rows = data || [];
+
+  const { nameByUserId, nameByEmail } = await resolveOfficerMaps(
+    supabase,
+    rows.flatMap((r: any) => [r.changed_by, r.old_values?.disbursed_by])
+  );
+
+  return rows.map((row: any, idx: number) => {
+    const m = Array.isArray(row.members) ? row.members[0] : row.members;
+    const targetMember = m
+      ? `${m.title ? m.title + ' ' : ''}${m.first_name || ''} ${m.surname || ''}`.replace(/\s+/g, ' ').trim()
+      : row.new_values?.name
+      ? String(row.new_values.name)
+      : row.action === 'rate_change'
+      ? 'Commandery Welfare Rate'
+      : 'Commandery Welfare Fund';
+
+    return buildSafeAuditEntry({
+      row,
+      index: idx,
+      targetMember,
+      nameByUserId,
+      nameByEmail,
+    });
+  });
 }
 
 // 6. Welfare Contribution Rate Settings (monthly rate per year)
