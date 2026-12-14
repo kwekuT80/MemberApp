@@ -481,24 +481,35 @@ export async function getWelfareContributions(filters?: {
   limit?: number;
 }): Promise<WelfareContribution[]> {
   const supabase = await createClient();
-  let query = supabase
-    .from('welfare_contributions')
-    .select('*, members:member_id (first_name, surname, title), profiles:recorded_by (email)')
-    .order('payment_date', { ascending: false });
 
-  if (filters?.memberId) {
-    query = query.eq('member_id', filters.memberId);
-  }
-  if (filters?.year) {
-    query = query.eq('period_year', filters.year);
-  }
   if (filters?.limit) {
+    let query = supabase
+      .from('welfare_contributions')
+      .select('*, members:member_id (first_name, surname, title), profiles:recorded_by (email)')
+      .order('payment_date', { ascending: false })
+      .order('id', { ascending: true });
+
+    if (filters.memberId) query = query.eq('member_id', filters.memberId);
+    if (filters.year) query = query.eq('period_year', filters.year);
     query = query.limit(filters.limit);
+
+    const { data, error } = await query;
+    if (error) throw error;
+    return data || [];
   }
 
-  const { data, error } = await query;
-  if (error) throw error;
-  return data || [];
+  return fetchAllPaginated((from, to) => {
+    let query = supabase
+      .from('welfare_contributions')
+      .select('*, members:member_id (first_name, surname, title), profiles:recorded_by (email)')
+      .order('payment_date', { ascending: false })
+      .order('id', { ascending: true })
+      .range(from, to);
+
+    if (filters?.memberId) query = query.eq('member_id', filters.memberId);
+    if (filters?.year) query = query.eq('period_year', filters.year);
+    return query;
+  });
 }
 
 export async function recordWelfareContribution(payload: {
@@ -1225,5 +1236,41 @@ export async function getWelfareArrearsDetailedReport(): Promise<WelfareArrearsR
     openingBalancesTableMissing,
     yearlyBreakdown,
     memberBreakdown,
+  };
+}
+
+export async function getWelfareBreakdownDataset() {
+  const supabase = await createClient();
+
+  const [members, contributions, disbursements, ratesRes, openingRes] = await Promise.all([
+    fetchAllPaginated((from, to) =>
+      supabase
+        .from('members')
+        .select('id, title, first_name, other_names, surname, status, is_deceased, date_of_birth, date_joined, date_of_death, date_of_dismissal, transfer_to')
+        .order('surname', { ascending: true })
+        .order('first_name', { ascending: true })
+        .range(from, to)
+    ),
+    getWelfareContributions(),
+    getWelfareDisbursements(),
+    supabase.from('welfare_contribution_rates').select('*').order('year', { ascending: false }),
+    fetchWelfareOpeningBalancesMap(supabase),
+  ]);
+
+  const openingBalances: Array<{ member_id: string; opening_arrears: number; notes: string | null }> = [];
+  openingRes.map.forEach((val, memberId) => {
+    openingBalances.push({
+      member_id: memberId,
+      opening_arrears: val.openingArrears,
+      notes: val.notes,
+    });
+  });
+
+  return {
+    members: members || [],
+    contributions: contributions || [],
+    disbursements: disbursements || [],
+    rates: ratesRes.data || [],
+    openingBalances,
   };
 }

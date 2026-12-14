@@ -22,6 +22,13 @@
    - Ending 2025 balances match 2026 starting balances cent-for-cent ($0.00 discrepancy).
    - Dismissed members are excluded from future annual assessments (e.g., 4 dismissed members excluded in 2026).
 
+### Welfare Scheme & FIFO Arrears Architecture
+1. **Reference Document**: See [`docs/WELFARE_DATABASE_ARCHITECTURE.md`](file:///c:/App/MemberApp/docs/WELFARE_DATABASE_ARCHITECTURE.md) for the full Welfare schema (`welfare_contributions`, `welfare_opening_balances`, `welfare_disbursements`, `welfare_contribution_rates`, `welfare_audit_log`), 3-tier FIFO carryover math, 80+ senior exemptions, and physical notebook spine-shift SOP.
+2. **Database Baseline (Audited Dec 14, 2026)**:
+   - `welfare_contributions`: **2,356 rows** totaling **GH₵ 64,687.00** across **5 years (`2022–2026`)** (`2022`: 556 / GH₵ 13,895; `2023`: 534 / GH₵ 13,315; `2024`: 542 / GH₵ 13,550; `2025`: 443 / GH₵ 11,055; `2026`: 281 / GH₵ 12,872).
+   - `welfare_disbursements`: **24 rows** totaling **GH₵ 17,754.00** (`20` Member Benefits = **GH₵ 15,550.00**; `4` Operational Expenses = **GH₵ 2,204.00**). Net Welfare Fund Balance = **GH₵ 46,933.00**.
+   - Active members: **65** (`7` exempt at age 80+); `2` dismissed historical contributors retained (*Lambert Dotse* `GH₵ 550`, *Rexford Skues* `GH₵ 70`).
+
 ## Documentation & Manuals Reminders
 1. **Member User Manual**: Create a simple, visual guide for general members covering the `/me` portal (viewing dues ledger, updating profile info, exemplification details, family info, personal standing reports).
 2. **Officer & Admin Manual**: Create an operational handbook for users with elevated permissions (`registrar`, `financial_registrar`, `super_admin`) covering member registration, annual bill generation, rates configuration, payment logging, welfare fund management, attendance check-ins, and financial audit logs.

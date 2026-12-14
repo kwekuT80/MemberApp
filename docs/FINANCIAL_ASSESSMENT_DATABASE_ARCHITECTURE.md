@@ -158,5 +158,5 @@ Ensure the denormalized summary table is updated so member dossiers and the `/me
 
 ## 6. Contrast with Welfare Contributions (`welfare_contributions`)
 Do not confuse Commandery Annual Dues with the Welfare Scheme:
-- **Commandery Dues** (`financial_payments`): Tracked per `assessment_year` (2025, 2026).
-- **Welfare Fund** (`welfare_contributions`): Tracked per `period_year` and covers **3 years** in the database (2024, 2025, 2026) at monthly rates (GH₵ 25/month).
+- **Commandery Dues** (`financial_payments`): Tracked per `assessment_year` (`2025`, `2026`).
+- **Welfare Fund** (`welfare_contributions`): Tracked per `period_year` across **5 audited years (`2022–2026`)** at `GH₵ 25/month` (`GH₵ 300/year`), plus optional pre-2022 `welfare_opening_balances`. See [`docs/WELFARE_DATABASE_ARCHITECTURE.md`](file:///c:/App/MemberApp/docs/WELFARE_DATABASE_ARCHITECTURE.md) for the complete Welfare architecture and baseline.
