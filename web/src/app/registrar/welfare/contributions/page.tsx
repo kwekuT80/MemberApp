@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
+import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import RegistrarShell from '@/components/layout/RegistrarShell';
 import { 
   getWelfareContributions, 
@@ -13,12 +14,21 @@ import { createClient } from '@/lib/supabase/client';
 import { formatDisplayDate } from '@/lib/utils/ksji-logic';
 import { WelfareContribution, WelfareContributionRate } from '@/types/welfare';
 
-export default function WelfareContributionsPage() {
+function WelfareContributionsContent() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const yearParam = searchParams.get('year');
+
+  const resolveInitialYear = (y: string | null): string =>
+    y && /^\d{4}$/.test(y) ? y : 'all';
+
   const [contributions, setContributions] = useState<WelfareContribution[]>([]);
   const [rates, setRates] = useState<WelfareContributionRate[]>([]);
   const [members, setMembers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [yearFilter, setYearFilter] = useState<string>(() => resolveInitialYear(yearParam));
   const [showModal, setShowModal] = useState(false);
 
   // Form State
@@ -44,8 +54,20 @@ export default function WelfareContributionsPage() {
   const supabase = createClient();
 
   useEffect(() => {
+    setYearFilter(resolveInitialYear(yearParam));
+  }, [yearParam]);
+
+  useEffect(() => {
     loadData();
   }, []);
+
+  const updateYearFilter = (nextYear: string) => {
+    setYearFilter(nextYear);
+    const params = new URLSearchParams();
+    if (nextYear !== 'all') params.set('year', nextYear);
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
 
   // Update default amount whenever periodYear or rates change
   useEffect(() => {
@@ -178,10 +200,29 @@ export default function WelfareContributionsPage() {
     }
   };
 
+  const availableYears = Array.from(
+    new Set([
+      ...contributions.map(c => c.period_year).filter((y): y is number => typeof y === 'number' && !Number.isNaN(y)),
+      ...(yearFilter !== 'all' ? [Number(yearFilter)] : []),
+    ])
+  ).sort((a, b) => b - a);
+
+  const filteredContributions = contributions.filter(c => {
+    if (yearFilter !== 'all' && c.period_year !== Number(yearFilter)) return false;
+    if (!searchQuery) return true;
+    const q = searchQuery.toLowerCase();
+    const name = c.members ? `${c.members.first_name} ${c.members.surname}`.toLowerCase() : '';
+    const ref = (c.reference_no || '').toLowerCase();
+    const notes = (c.notes || '').toLowerCase();
+    return name.includes(q) || ref.includes(q) || notes.includes(q);
+  });
+
+  const filteredTotalAmount = filteredContributions.reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
+
   const downloadCSV = () => {
-    if (contributions.length === 0) return;
+    if (filteredContributions.length === 0) return;
     const headers = ['Member Name', 'Payment Date', 'Period Year', 'Period Month', 'Amount (GHS)', 'Payment Method', 'Reference No', 'Notes'];
-    const rows = contributions.map(c => [
+    const rows = filteredContributions.map(c => [
       c.members ? `"${c.members.first_name} ${c.members.surname}"` : 'Unknown',
       c.payment_date,
       c.period_year,
@@ -196,20 +237,11 @@ export default function WelfareContributionsPage() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `welfare_contributions_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('download', `welfare_contributions_${yearFilter !== 'all' ? yearFilter + '_' : ''}${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   };
-
-  const filteredContributions = contributions.filter(c => {
-    if (!searchQuery) return true;
-    const q = searchQuery.toLowerCase();
-    const name = c.members ? `${c.members.first_name} ${c.members.surname}`.toLowerCase() : '';
-    const ref = (c.reference_no || '').toLowerCase();
-    const notes = (c.notes || '').toLowerCase();
-    return name.includes(q) || ref.includes(q) || notes.includes(q);
-  });
 
   return (
     <RegistrarShell 
@@ -231,23 +263,77 @@ export default function WelfareContributionsPage() {
 
         {/* Top Action Bar */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, flexWrap: 'wrap', gap: 16 }}>
-          <div style={{ position: 'relative', width: 320 }}>
-            <input 
-              type="text"
-              placeholder="Search member name or reference..."
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <div style={{ position: 'relative', width: 300 }}>
+              <input 
+                type="text"
+                placeholder="Search member name or reference..."
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '10px 16px 10px 36px',
+                  borderRadius: 8,
+                  border: '1px solid #CBD5E1',
+                  fontSize: 14,
+                  outline: 'none',
+                  background: 'white',
+                }}
+              />
+              <span style={{ position: 'absolute', left: 12, top: 10, color: '#94A3B8' }}>🔍</span>
+            </div>
+
+            <select
+              aria-label="Filter by Year"
+              value={yearFilter}
+              onChange={e => updateYearFilter(e.target.value)}
               style={{
-                width: '100%',
-                padding: '10px 16px 10px 36px',
+                padding: '10px 14px',
                 borderRadius: 8,
                 border: '1px solid #CBD5E1',
                 fontSize: 14,
-                outline: 'none',
+                fontWeight: 700,
                 background: 'white',
+                color: '#0F172A',
               }}
-            />
-            <span style={{ position: 'absolute', left: 12, top: 10, color: '#94A3B8' }}>🔍</span>
+            >
+              <option value="all">All Years</option>
+              {availableYears.map(yr => (
+                <option key={yr} value={yr.toString()}>Year {yr}</option>
+              ))}
+            </select>
+
+            {yearFilter !== 'all' && (
+              <button
+                type="button"
+                onClick={() => updateYearFilter('all')}
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: 8,
+                  border: '1px solid #CBD5E1',
+                  background: '#F8FAFC',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  color: '#475569',
+                  cursor: 'pointer',
+                }}
+              >
+                ✕ Clear {yearFilter} Filter
+              </button>
+            )}
+
+            <div style={{
+              padding: '8px 14px',
+              borderRadius: 8,
+              background: '#ECFDF5',
+              border: '1px solid #A7F3D0',
+              fontSize: 13,
+              fontWeight: 800,
+              color: '#065F46',
+              fontFamily: 'monospace',
+            }}>
+              {yearFilter !== 'all' ? `${yearFilter} Total:` : 'Filtered Total:'} GH₵ {filteredTotalAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })} ({filteredContributions.length})
+            </div>
           </div>
 
           <div style={{ display: 'flex', gap: 12 }}>
@@ -554,5 +640,13 @@ export default function WelfareContributionsPage() {
 
       </div>
     </RegistrarShell>
+  );
+}
+
+export default function WelfareContributionsPage() {
+  return (
+    <Suspense fallback={<div style={{ padding: 40, textAlign: 'center', color: '#64748B' }}>Loading contributions ledger...</div>}>
+      <WelfareContributionsContent />
+    </Suspense>
   );
 }

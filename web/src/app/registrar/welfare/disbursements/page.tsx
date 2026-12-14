@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
+import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import RegistrarShell from '@/components/layout/RegistrarShell';
 import { 
   getWelfareDisbursements, 
@@ -12,13 +13,25 @@ import { createClient } from '@/lib/supabase/client';
 import { formatDisplayDate } from '@/lib/utils/ksji-logic';
 import { WelfareDisbursement, WelfareCategory } from '@/types/welfare';
 
-export default function WelfareDisbursementsPage() {
+function WelfareDisbursementsContent() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const tabParam = searchParams.get('tab');
+  const yearParam = searchParams.get('year');
+
+  const resolveInitialTab = (t: string | null): 'all' | 'benefits' | 'expenses' =>
+    t === 'benefits' || t === 'expenses' ? t : 'all';
+  const resolveInitialYear = (y: string | null): string =>
+    y && /^\d{4}$/.test(y) ? y : 'all';
+
   const [disbursements, setDisbursements] = useState<WelfareDisbursement[]>([]);
   const [categories, setCategories] = useState<WelfareCategory[]>([]);
   const [members, setMembers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeTab, setActiveTab] = useState<'all' | 'benefits' | 'expenses'>('all');
+  const [activeTab, setActiveTab] = useState<'all' | 'benefits' | 'expenses'>(() => resolveInitialTab(tabParam));
+  const [yearFilter, setYearFilter] = useState<string>(() => resolveInitialYear(yearParam));
   const [showModal, setShowModal] = useState(false);
 
   // Form State
@@ -34,8 +47,23 @@ export default function WelfareDisbursementsPage() {
   const supabase = createClient();
 
   useEffect(() => {
+    setActiveTab(resolveInitialTab(tabParam));
+    setYearFilter(resolveInitialYear(yearParam));
+  }, [tabParam, yearParam]);
+
+  useEffect(() => {
     loadData();
   }, []);
+
+  const updateUrlFilters = (nextTab: 'all' | 'benefits' | 'expenses', nextYear: string) => {
+    setActiveTab(nextTab);
+    setYearFilter(nextYear);
+    const params = new URLSearchParams();
+    if (nextTab !== 'all') params.set('tab', nextTab);
+    if (nextYear !== 'all') params.set('year', nextYear);
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
 
   async function loadData() {
     setLoading(true);
@@ -125,13 +153,27 @@ export default function WelfareDisbursementsPage() {
     );
   };
 
-  const benefitsList = disbursements.filter(d => !isExpenseCategory(d.category_name));
-  const expensesList = disbursements.filter(d => isExpenseCategory(d.category_name));
+  const availableYears = Array.from(
+    new Set([
+      ...disbursements
+        .map(d => new Date(d.disbursement_date).getFullYear())
+        .filter(y => !Number.isNaN(y)),
+      ...(yearFilter !== 'all' ? [Number(yearFilter)] : []),
+    ])
+  ).sort((a, b) => b - a);
+
+  const yearScopedDisbursements =
+    yearFilter === 'all'
+      ? disbursements
+      : disbursements.filter(d => new Date(d.disbursement_date).getFullYear() === Number(yearFilter));
+
+  const benefitsList = yearScopedDisbursements.filter(d => !isExpenseCategory(d.category_name));
+  const expensesList = yearScopedDisbursements.filter(d => isExpenseCategory(d.category_name));
 
   const totalBenefitsAmount = benefitsList.reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
   const totalExpensesAmount = expensesList.reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
 
-  const filtered = disbursements.filter(d => {
+  const filtered = yearScopedDisbursements.filter(d => {
     const isExp = isExpenseCategory(d.category_name);
     if (activeTab === 'benefits' && isExp) return false;
     if (activeTab === 'expenses' && !isExp) return false;
@@ -172,7 +214,7 @@ export default function WelfareDisbursementsPage() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16, marginBottom: 24 }}>
           <div style={{ background: '#fff', borderRadius: 14, padding: 18, border: '1px solid #e2e8f0', borderLeft: '4px solid #ef4444' }}>
             <div style={{ fontSize: 11, fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              🎁 Constitutional Welfare Benefits
+              🎁 Constitutional Welfare Benefits {yearFilter !== 'all' ? `(${yearFilter})` : '(All-Time)'}
             </div>
             <div style={{ fontSize: 24, fontWeight: 900, color: '#991b1b', marginTop: 4, fontFamily: 'monospace' }}>
               GH₵ {totalBenefitsAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
@@ -184,7 +226,7 @@ export default function WelfareDisbursementsPage() {
 
           <div style={{ background: '#fff', borderRadius: 14, padding: 18, border: '1px solid #e2e8f0', borderLeft: '4px solid #0284c7' }}>
             <div style={{ fontSize: 11, fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              🧾 Operational & Admin Expenses
+              🧾 Operational & Admin Expenses {yearFilter !== 'all' ? `(${yearFilter})` : '(All-Time)'}
             </div>
             <div style={{ fontSize: 24, fontWeight: 900, color: '#0369a1', marginTop: 4, fontFamily: 'monospace' }}>
               GH₵ {totalExpensesAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
@@ -196,21 +238,21 @@ export default function WelfareDisbursementsPage() {
 
           <div style={{ background: '#fff', borderRadius: 14, padding: 18, border: '1px solid #e2e8f0', borderLeft: '4px solid #0f172a' }}>
             <div style={{ fontSize: 11, fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              💸 Total Welfare Outflows
+              💸 Total Welfare Outflows {yearFilter !== 'all' ? `(${yearFilter})` : '(All-Time)'}
             </div>
             <div style={{ fontSize: 24, fontWeight: 900, color: '#0f172a', marginTop: 4, fontFamily: 'monospace' }}>
               GH₵ {(totalBenefitsAmount + totalExpensesAmount).toLocaleString('en-US', { minimumFractionDigits: 2 })}
             </div>
             <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
-              {disbursements.length} Combined Outflow Entries
+              {yearScopedDisbursements.length} Combined Outflow Entries
             </div>
           </div>
         </div>
 
         {/* Tab Filter Bar */}
-        <div style={{ display: 'flex', gap: 8, marginBottom: 20, borderBottom: '1px solid #e2e8f0', paddingBottom: 12 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 20, borderBottom: '1px solid #e2e8f0', paddingBottom: 12, alignItems: 'center' }}>
           <button
-            onClick={() => setActiveTab('all')}
+            onClick={() => updateUrlFilters('all', yearFilter)}
             style={{
               padding: '8px 18px',
               borderRadius: 8,
@@ -222,10 +264,10 @@ export default function WelfareDisbursementsPage() {
               color: activeTab === 'all' ? '#fff' : '#475569'
             }}
           >
-            All Outflows ({disbursements.length})
+            All Outflows ({yearScopedDisbursements.length})
           </button>
           <button
-            onClick={() => setActiveTab('benefits')}
+            onClick={() => updateUrlFilters('benefits', yearFilter)}
             style={{
               padding: '8px 18px',
               borderRadius: 8,
@@ -240,7 +282,7 @@ export default function WelfareDisbursementsPage() {
             🎁 Constitutional Benefits ({benefitsList.length})
           </button>
           <button
-            onClick={() => setActiveTab('expenses')}
+            onClick={() => updateUrlFilters('expenses', yearFilter)}
             style={{
               padding: '8px 18px',
               borderRadius: 8,
@@ -258,13 +300,35 @@ export default function WelfareDisbursementsPage() {
         
         {/* Actions & Filters Header */}
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 16, marginBottom: 24 }}>
-          <input 
-            type="text"
-            placeholder="🔍 Search recipient, category or notes..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            style={{ padding: '10px 16px', borderRadius: 8, border: '1px solid #CBD5E1', width: 340, fontSize: 14 }}
-          />
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+            <input 
+              type="text"
+              placeholder="🔍 Search recipient, category or notes..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{ padding: '10px 16px', borderRadius: 8, border: '1px solid #CBD5E1', width: 320, fontSize: 14 }}
+            />
+            <select
+              aria-label="Filter by Year"
+              value={yearFilter}
+              onChange={(e) => updateUrlFilters(activeTab, e.target.value)}
+              style={{ padding: '10px 14px', borderRadius: 8, border: '1px solid #CBD5E1', background: 'white', fontSize: 14, fontWeight: 700, color: '#0F172A' }}
+            >
+              <option value="all">All Years</option>
+              {availableYears.map(yr => (
+                <option key={yr} value={yr.toString()}>Year {yr}</option>
+              ))}
+            </select>
+            {yearFilter !== 'all' && (
+              <button
+                type="button"
+                onClick={() => updateUrlFilters(activeTab, 'all')}
+                style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #CBD5E1', background: '#F8FAFC', fontSize: 12, fontWeight: 700, color: '#475569', cursor: 'pointer' }}
+              >
+                ✕ Clear {yearFilter} Filter
+              </button>
+            )}
+          </div>
 
           <div style={{ display: 'flex', gap: 12 }}>
             <button 
@@ -474,5 +538,13 @@ export default function WelfareDisbursementsPage() {
 
       </div>
     </RegistrarShell>
+  );
+}
+
+export default function WelfareDisbursementsPage() {
+  return (
+    <Suspense fallback={<div style={{ padding: 40, textAlign: 'center', color: '#64748B' }}>Loading disbursements ledger...</div>}>
+      <WelfareDisbursementsContent />
+    </Suspense>
   );
 }

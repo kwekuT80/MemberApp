@@ -12,6 +12,8 @@ import { formatDisplayDate } from '@/lib/utils/ksji-logic';
 import { WelfareSummary } from '@/types/welfare';
 
 export default async function WelfareDashboardPage() {
+  const currentYear = new Date().getFullYear();
+
   let summary: WelfareSummary = {
     totalContributions: 0,
     totalDisbursements: 0,
@@ -107,7 +109,7 @@ export default async function WelfareDashboardPage() {
           </Link>
 
           {/* Card 2: Contributions (This Year) */}
-          <Link href="/registrar/welfare/contributions" style={{ textDecoration: 'none', color: 'inherit' }}>
+          <Link href={`/registrar/welfare/contributions?year=${currentYear}`} style={{ textDecoration: 'none', color: 'inherit' }}>
             <div style={{ 
               background: 'white', 
               borderRadius: 16, 
@@ -124,7 +126,7 @@ export default async function WelfareDashboardPage() {
                 GH₵ {summary.contributionsThisYear.toLocaleString('en-US', { minimumFractionDigits: 2 })}
               </div>
               <div style={{ fontSize: 12, color: '#2563EB', marginTop: 8, fontWeight: 700 }}>
-                View 2026 Dues Ledger →
+                View {currentYear} Dues Ledger →
               </div>
             </div>
           </Link>
@@ -153,7 +155,7 @@ export default async function WelfareDashboardPage() {
           </Link>
 
           {/* Card 4: Member Benefits Disbursed (This Year) */}
-          <Link href="/registrar/welfare/disbursements" style={{ textDecoration: 'none', color: 'inherit' }}>
+          <Link href={`/registrar/welfare/disbursements?tab=benefits&year=${currentYear}`} style={{ textDecoration: 'none', color: 'inherit' }}>
             <div style={{ 
               background: 'white', 
               borderRadius: 16, 
@@ -170,13 +172,13 @@ export default async function WelfareDashboardPage() {
                 GH₵ {(summary.benefitsThisYear || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
               </div>
               <div style={{ fontSize: 12, color: '#2563EB', marginTop: 8, fontWeight: 700 }}>
-                View 2026 Payouts →
+                View {currentYear} Payouts →
               </div>
             </div>
           </Link>
 
           {/* Card 5: Constitutional Benefits (All-Time) */}
-          <Link href="/registrar/welfare/disbursements" style={{ textDecoration: 'none', color: 'inherit' }}>
+          <Link href="/registrar/welfare/disbursements?tab=benefits" style={{ textDecoration: 'none', color: 'inherit' }}>
             <div style={{ 
               background: 'white', 
               borderRadius: 16, 
@@ -199,7 +201,7 @@ export default async function WelfareDashboardPage() {
           </Link>
 
           {/* Card 6: Operational Expenses (All-Time) */}
-          <Link href="/registrar/welfare/disbursements" style={{ textDecoration: 'none', color: 'inherit' }}>
+          <Link href="/registrar/welfare/disbursements?tab=expenses" style={{ textDecoration: 'none', color: 'inherit' }}>
             <div style={{ 
               background: 'white', 
               borderRadius: 16, 
