@@ -327,42 +327,38 @@ export async function reviewAbsenceRequest(payload: {
 export async function getAttendanceReport(meetingId: string, commanderyId: string) {
   const supabase = await createClient();
 
-  // 1. Fetch all legitimate members in this commandery (paginated, excluding system accounts)
-  const members = await fetchAllPaginated((from, to) =>
+  const [members, attendance, absences, meetingRes] = await Promise.all([
+    fetchAllPaginated((from, to) =>
+      supabase
+        .from('members')
+        .select('id, title, first_name, surname, phone, mobile, email, status, is_deceased, date_of_death, date_joined, date_of_dismissal, transfer_date, commandery_id')
+        .eq('commandery_id', commanderyId)
+        .neq('status', 'System')
+        .neq('id', 'f0000000-0000-0000-0000-000000000000')
+        .not('surname', 'ilike', '%Operational Outflows%')
+        .range(from, to)
+    ),
+    fetchAllPaginated((from, to) =>
+      supabase
+        .from('attendance')
+        .select('id, meeting_id, member_id, check_in_time, method, override_note')
+        .eq('meeting_id', meetingId)
+        .range(from, to)
+    ),
+    fetchAllPaginated((from, to) =>
+      supabase
+        .from('absence_requests')
+        .select('id, meeting_id, member_id, reason, status')
+        .eq('meeting_id', meetingId)
+        .range(from, to)
+    ),
     supabase
-      .from('members')
-      .select('*')
-      .eq('commandery_id', commanderyId)
-      .neq('status', 'System')
-      .neq('id', 'f0000000-0000-0000-0000-000000000000')
-      .not('surname', 'ilike', '%Operational Outflows%')
-      .range(from, to)
-  );
-
-  // 2. Fetch all verified check-ins for this meeting (paginated)
-  const attendance = await fetchAllPaginated((from, to) =>
-    supabase
-      .from('attendance')
-      .select('*')
-      .eq('meeting_id', meetingId)
-      .range(from, to)
-  );
-
-  // 3. Fetch all absence requests for this meeting (paginated)
-  const absences = await fetchAllPaginated((from, to) =>
-    supabase
-      .from('absence_requests')
-      .select('*')
-      .eq('meeting_id', meetingId)
-      .range(from, to)
-  );
-
-  // 3b. Fetch meeting date to determine if session has occurred
-  const { data: meetingData } = await supabase
-    .from('meetings')
-    .select('date, title')
-    .eq('id', meetingId)
-    .maybeSingle();
+      .from('meetings')
+      .select('date, title')
+      .eq('id', meetingId)
+      .maybeSingle(),
+  ]);
+  const meetingData = meetingRes.data;
 
   const isMeetingUpcoming = meetingData?.date ? (new Date(meetingData.date).getTime() > Date.now()) : false;
   const meetingDateStr = meetingData?.date || '';
@@ -542,19 +538,33 @@ export async function getAllMeetingsMetrics(commanderyId?: string): Promise<Over
     };
   }
 
-  // 2. Fetch all legitimate members (for point-in-time roll evaluation and roster name resolution)
-  const rawMembers = await fetchAllPaginated((from, to) => {
-    let query = supabase
-      .from('members')
-      .select('id, first_name, surname, phone, mobile, status, commandery_id, is_deceased, date_of_death, date_joined, transfer_date, date_of_dismissal')
-      .neq('status', 'System')
-      .neq('id', 'f0000000-0000-0000-0000-000000000000')
-      .not('surname', 'ilike', '%Operational Outflows%');
-    if (commanderyId) {
-      query = query.eq('commandery_id', commanderyId);
-    }
-    return query.range(from, to);
-  });
+  // 2-4. Fetch legitimate members, check-ins, and absence requests in parallel
+  const [rawMembers, allAttendance, allAbsences] = await Promise.all([
+    fetchAllPaginated((from, to) => {
+      let query = supabase
+        .from('members')
+        .select('id, first_name, surname, phone, mobile, status, commandery_id, is_deceased, date_of_death, date_joined, transfer_date, date_of_dismissal')
+        .neq('status', 'System')
+        .neq('id', 'f0000000-0000-0000-0000-000000000000')
+        .not('surname', 'ilike', '%Operational Outflows%');
+      if (commanderyId) {
+        query = query.eq('commandery_id', commanderyId);
+      }
+      return query.range(from, to);
+    }),
+    fetchAllPaginated((from, to) =>
+      supabase
+        .from('attendance')
+        .select('id, meeting_id, member_id, check_in_time, method, override_note')
+        .range(from, to)
+    ),
+    fetchAllPaginated((from, to) =>
+      supabase
+        .from('absence_requests')
+        .select('id, meeting_id, member_id, reason, status')
+        .range(from, to)
+    ),
+  ]);
 
   const legitimateMembers = (rawMembers || []).filter(m => !isSystemMember(m));
 
@@ -570,22 +580,6 @@ export async function getAllMeetingsMetrics(commanderyId?: string): Promise<Over
       phone: m.phone || m.mobile || null,
     });
   });
-
-  // 3. Fetch all attendance check-ins (paginated)
-  const allAttendance = await fetchAllPaginated((from, to) =>
-    supabase
-      .from('attendance')
-      .select('id, meeting_id, member_id, check_in_time, method, override_note')
-      .range(from, to)
-  );
-
-  // 4. Fetch all absence excuse requests (paginated)
-  const allAbsences = await fetchAllPaginated((from, to) =>
-    supabase
-      .from('absence_requests')
-      .select('id, meeting_id, member_id, reason, status')
-      .range(from, to)
-  );
 
   // Group attendance and absences by meeting_id
   const attendanceByMeeting = new Map<string, any[]>();

@@ -127,20 +127,18 @@ export async function resolveOfficerMaps(supabase: any, userIds: (string | null 
   const nameByUserId = new Map<string, string>();
   const nameByEmail = new Map<string, string>();
 
-  const { data: profiles } = await supabase
+  const elevatedRoles = '("super_admin","welfare_treasurer","registrar","financial_registrar")';
+  const { data: allProfiles } = await supabase
     .from('profiles')
     .select('id, email, role, member_id')
-    .in('id', uniqueIds.length > 0 ? uniqueIds : ['00000000-0000-0000-0000-000000000000']);
+    .or(
+      uniqueIds.length > 0
+        ? `role.in.${elevatedRoles},id.in.(${uniqueIds.join(',')})`
+        : `role.in.${elevatedRoles}`
+    );
 
-  // Also fetch elevated profiles so email fallback (e.g. updated_by_email) resolves to full name
-  const { data: elevatedProfiles } = await supabase
-    .from('profiles')
-    .select('id, email, role, member_id')
-    .in('role', ['super_admin', 'welfare_treasurer', 'registrar', 'financial_registrar']);
-
-  const allProfiles = [...(profiles || []), ...(elevatedProfiles || [])];
   const memberIds = Array.from(
-    new Set(allProfiles.map((p: any) => p.member_id).filter((id: any): id is string => Boolean(id)))
+    new Set((allProfiles || []).map((p: any) => p.member_id).filter((id: any): id is string => Boolean(id)))
   );
 
   const memberNameMap = new Map<string, string>();
@@ -155,7 +153,7 @@ export async function resolveOfficerMaps(supabase: any, userIds: (string | null 
     });
   }
 
-  allProfiles.forEach((p: any) => {
+  (allProfiles || []).forEach((p: any) => {
     const displayName = (p.member_id && memberNameMap.get(p.member_id)) || p.email || 'Commandery Officer';
     if (p.id) nameByUserId.set(p.id, displayName);
     if (p.email) nameByEmail.set(String(p.email).toLowerCase(), displayName);

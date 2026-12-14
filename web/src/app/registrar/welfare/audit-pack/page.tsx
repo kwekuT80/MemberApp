@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import RegistrarShell from '@/components/layout/RegistrarShell';
 import PrintReportButton from '@/components/reports/PrintReportButton';
-import { getWelfareArrearsDetailedReport, getWelfareBreakdownDataset } from '@/services/welfareService';
+import { getWelfareBreakdownDataset } from '@/services/welfareService';
 import { formatDisplayDate, isEligibleWelfareMember } from '@/lib/utils/ksji-logic';
 
 const isExpenseCategory = (catName?: string | null) => {
@@ -39,12 +39,9 @@ export default function WelfareAuditPackPage() {
     async function load() {
       setLoading(true);
       try {
-        const [ds, report] = await Promise.all([
-          getWelfareBreakdownDataset(),
-          getWelfareArrearsDetailedReport(),
-        ]);
+        const ds = await getWelfareBreakdownDataset({ includeArrears: true });
         setDataset(ds);
-        setArrearsReport(report);
+        setArrearsReport(ds.arrearsReport);
       } catch (err) {
         console.error('Failed to load welfare audit pack:', err);
       } finally {

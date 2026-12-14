@@ -1,186 +1,124 @@
 # KSJI Commandery #500 — Officer & Administrator Operations Handbook
 
-This operational handbook provides standard operating procedures for Commandery officers with elevated permissions: **Registrar**, **Financial Registrar**, **Welfare Treasurer**, and **Super Administrator**.
+This operational handbook defines the standard operating procedures (SOPs) for Commandery officers with elevated permissions: **Registrar**, **Financial Registrar**, **Welfare Treasurer**, and **Super Administrator**.
 
 ---
 
 ## Table of Contents
-1. [Role Hierarchy & Separation of Duties](#1-role-hierarchy--separation-of-duties)
-2. [Registrar: Membership Administration](#2-registrar-membership-administration)
-3. [Financial Registrar: Rates & Annual Billing](#3-financial-registrar-rates--annual-billing)
-4. [Financial Registrar: Payments & MoMo Reconciliation](#4-financial-registrar-payments--momo-reconciliation)
-5. [Financial Registrar: Delinquency & Aging Reports](#5-financial-registrar-delinquency--aging-reports)
-6. [Welfare Treasurer: Welfare Fund Administration](#6-welfare-treasurer-welfare-fund-administration)
-7. [Meeting Management & Attendance Operations](#7-meeting-management--attendance-operations)
-8. [Automated Engagement & Reminder Engine](#8-automated-engagement--reminder-engine)
-9. [Financial Audit Trails & Governance](#9-financial-audit-trails--governance)
+1. [Role Hierarchy, Data Integrity & Privacy (Act 843)](#1-role-hierarchy-data-integrity--privacy-act-843)
+2. [Registrar: Membership, Dossiers & Transfers](#2-registrar-membership-administration--dossiers)
+3. [Governance, Jubilees & Exemplification Readiness](#3-governance-jubilees--exemplification-readiness)
+4. [Broadcasts, Resolved Message Previews & SMS Queue](#4-broadcasts-resolved-message-previews--sms-queue)
+5. [Financial Registrar: Rates, Billing & Carryover Law](#5-financial-registrar-rates-billing--carryover-law)
+6. [Financial Registrar: Payments, Breakdown & Delinquency](#6-financial-registrar-payments-breakdown--delinquency)
+7. [Welfare Treasurer: 5-Year Ledger, FIFO Arrears, Grid & Audit Pack](#7-welfare-treasurer-5-year-ledger-fifo-arrears-grid--audit-pack)
+8. [Meetings, St. Bernadette School Venue & QR Attendance](#8-meetings-st-bernadette-school-venue--qr-attendance)
+9. [Executive Audit Packs, Sanitized Audit Journals & Backups](#9-executive-audit-packs-sanitized-audit-journals--backups)
 
 ---
 
-## 1. Role Hierarchy & Separation of Duties
-
-The system enforces constitutional separation of duties across four permission tiers:
+## 1. Role Hierarchy, Data Integrity & Privacy (Act 843)
 
 | Role | Scope & Permissions | Restricted Surfaces |
 | :--- | :--- | :--- |
-| **`member`** | Personal dossier, ID card, dues ledger, MoMo upload, attendance. | No access to other members' records or commandery ledger. |
-| **`registrar`** | Member approvals, roster management, dossier editing, meetings, attendance, notifications. | Cannot configure billing rates or record financial payments. |
-| **`financial_registrar`** | Annual billing, rates configuration, payment recording, MoMo verification, delinquency reports. | Cannot alter ritual exemplification or position history. |
-| **`welfare_treasurer`** | Welfare contribution recording, benefit disbursements, welfare arrears tracking. | Restricted to welfare fund ledger operations. |
-| **`super_admin`** | Global administrative access across all operational hubs, audit logs, and role delegation. | Reserved for the Worthy President and designated system administrators. |
+| **`member`** | Personal `/me` portal, ID card, dues/welfare ledgers, MoMo receipt upload, check-in. | Cannot access Commandery `/registrar` routes or other members' records. |
+| **`registrar`** | Member registration/approvals, dossiers, transfers, cohorts, governance/milestones, meetings, attendance, broadcasts, reports. | Cannot configure billing rates or post dues/welfare transactions. |
+| **`financial_registrar`** | Assessment rates, annual billing runs, dues payment posting, MoMo approval, financial breakdown, delinquency, financial audit pack. | Cannot edit ritual exemplifications or welfare payouts. |
+| **`welfare_treasurer`** | Welfare contributions, Jan–Dec grid, payouts & operational expenses, Pre-2022 opening balances, FIFO arrears, welfare audit pack. | Scoped to Welfare Scheme operations and welfare reports. |
+| **`super_admin`** | Full access across Registry, Financials, Welfare, Governance, Communications, Audit Trails, and Database Vault. | Reserved for Worthy President & designated system administrators. |
+
+### Non-Deletion & Exclusion Policy (Constitutional Rule)
+> ⚠️ **NEVER DELETE `Deceased`, `Dismissed`, or `Transfer-Out` MEMBERS.**
+> - Deceased brothers must remain permanently archived (`status = 'Deceased'` or `is_deceased = true`) for the Memorial Roll, Service Bio, and Commandery history.
+> - All billing runs, delinquency trackers, welfare arrears calculations, active/inactive subscriber metrics, and broadcast/SMS targeting MUST exclude `Deceased`, `Dismissed`, `Transfer-Out`, and `System` records.
 
 ---
 
-## 2. Registrar: Membership Administration
+## 2. Registrar: Membership Administration & Dossiers
 
-### A. Approving New User Accounts
-1. Navigate to **Registrar Portal** (`/registrar/members`).
-2. New member registrations appear with status `pending` in the approval queue.
-3. Review the applicant's name and contact details:
-   - If the applicant exists on the master roll, click **Link to Existing Record**.
-   - If they are a newly initiated brother, confirm their initiation details and approve.
-
-### B. Updating Member Dossiers
-- Access a member's dossier via `/registrar/members/[id]/dossier`.
-- **Exemplifications**: Record degree advancement dates (1st, 2nd & 3rd, 4th Degree Chevalier, Noble Degree).
-- **Uniform Ranks & Commissions**: Record uniform blessings and military ranks.
-- **Roll of Worthy Presidents**: Add past Worthy Presidents to the roll of honor.
-
-### C. Archival Policy for Deceased & Transferred Members
-> ⚠️ **CRITICAL CONSTITUTIONAL RULE**:
-> **NEVER delete a deceased brother from the database.**
-> When a brother passes on:
-> 1. Set `status = 'Deceased'` and `is_deceased = true`.
-> 2. Enter `date_of_death`, `burial_date`, and `burial_place`.
-> 3. The system permanently archives his record on the **Final Roll** and automatically excludes him from all future dues assessments, billing runs, and automated communications.
-> 4. For brothers transferring out of jurisdiction, set `status = 'Transfer-Out'` with target commandery details.
+- **Member Roll & Approvals (`/registrar/members`, `/registrar/members/new`)**: Approve pending registrations by linking to existing roll records or onboarding new initiates; generate individual or batch ID cards (`/registrar/members/id-cards`).
+- **Complete Dossier Management (`/registrar/members/[id]/dossier`)**: Maintain bio, exemplifications (`/exemplification`), uniform & military ranks (`/military`), family (`/family`), emergency contacts (`/emergency`), positions (`/positions`), Good Standing Certificate (`/certificate`, `/good-standing`), and Annual Dues Statement (`/statement`).
+- **Historical Members & Transfers (`/registrar/historical-members`, `/registrar/transfers`)**: Archive Memorial Roll, deceased details, dismissed members, and outbound transfers cleanly.
+- **Bulk Import (`/registrar/import`)**: Validate CSV/batch rosters against existing UUIDs and normalized names before importing.
 
 ---
 
-## 3. Financial Registrar: Rates & Annual Billing
+## 3. Governance, Jubilees & Exemplification Readiness
 
-### A. Annual Rate Configuration
-Before generating bills for a new calendar year:
-1. Navigate to **Rates & Billing** (`/registrar/financials/rates`).
-2. Enter the approved Commandery dues rates for the year:
-   - **Regular Rate**: Standard dues rate (e.g. `GH¢ 150.00`).
-   - **Social Rate**: Rate for social/non-uniform members.
-   - **Student Rate**: Concessionary rate for students.
-3. Click **Save Rates**. The system automatically archives previous rates in the **Rate History Timeline** for historical audit.
-
-### B. Executing the Annual Billing Run
-1. In **Rates & Billing**, click **Generate Bills for [Year]**.
-2. The billing engine executes the following automated pipeline:
-   - Queries all living active members (excluding `Deceased`, `Dismissed`, and `Transfer-Out`).
-   - Calculates age discounts:
-     - Age < 70: Standard rate.
-     - Age 70–74: 25% discount.
-     - Age 75–79: 50% discount.
-     - Age 80+: 100% exemption (assessment = `GH¢ 0.00`).
-   - Pulls prior-year unpaid balances and rolls them into **Arrears Brought Forward**.
-   - Generates and upserts individual assessment rows into `financial_assessments`.
+- **Governance & Temples Hub (`/registrar/governance`)**, **Commandery Officers (`/registrar/officers`)**, **Worthy Presidents (`/registrar/presidents`)**, and **Initiation Cohorts (`/registrar/initiation-cohorts`)** maintain leadership terms, Board of Trustees (BOT) appointments, and cohort groupings.
+- **Jubilees & Exemplifications Tracker (`/registrar/governance/milestones`)**:
+  - **Same-Date Exemplification Groups**: Lists brothers exemplified into the same degree on the same date to assist with historical record reconstruction.
+  - **Eligibility Rules Applied** (Active living brothers only):
+    - **2nd & 3rd Degrees**: `>= 1 year` from initiation date.
+    - **4th Degree (Chevalier)**: `>= 3 years` from **Date of 1st Uniform Use** (also tracks Noble brothers who subsequently acquire and begin using the military uniform).
+    - **Noble Degree (5th / Nobles Temple)**: `>= 10 years` from **1st Uniform Use** OR `>= 15 years` from initiation/service. *(4th Degree is NOT a prerequisite for Noble Degree.)*
+  - **Actions**: Prompt eligible brothers individually/in bulk or send a consolidated readiness alert to the **Board of Trustees (BOT)**.
 
 ---
 
-## 4. Financial Registrar: Payments & MoMo Reconciliation
+## 4. Broadcasts, Resolved Message Previews & SMS Queue
 
-### A. Manual Payment Logging
-1. Navigate to **Record Payments** (`/registrar/financials/payments`).
-2. Search and select the member.
-3. Enter payment details:
-   - **Amount (GH¢)**.
-   - **Payment Date**.
-   - **Month & Year credited**.
-   - **Payment Method**: Cash, Bank Transfer, or Mobile Money.
-   - **Receipt Number / Transaction Reference**.
-4. Click **Save Payment**. A receipt is logged, and the member's ledger recalculates instantly.
-
-### B. Reconciling Member MoMo Uploads
-1. Navigate to **MoMo Receipt Verification** (`/registrar/financials/verify`).
-2. Review pending submissions:
-   - Inspect the attached receipt screenshot.
-   - Cross-reference the transaction ID against the Commandery bank/MoMo statement.
-3. Click **Approve & Credit** to post the payment directly to the member's ledger, or **Decline** with an explanatory note.
+- **Broadcasts Composer (`/registrar/communications/send`) & History (`/registrar/communications/history`)**:
+  - Supports SMS and Email broadcasts with dynamic template variables (recipient name, balance, meeting details).
+  - **True Resolved Message Preview**: Always inspect the resolved preview before enqueueing/sending—it renders **actual sample recipient names and values** (never raw `[Placeholder]` tags) so you can verify exact wording before delivery.
+- **SMS Dispatch Queue (`/registrar/communications/queue`)**: Monitor pending/sent/failed dispatches, trigger queue processing, and inspect delivery status.
+- **Notification Preferences (`/registrar/settings/notifications`)**: Configure commandery defaults (such as default meeting venue **St. Bernadette School**).
 
 ---
 
-## 5. Financial Registrar: Delinquency & Aging Reports
+## 5. Financial Registrar: Rates, Billing & Carryover Law
 
-1. Navigate to **Delinquency Report** (`/registrar/financials/delinquency`).
-2. The dashboard groups overdue accounts by aging brackets:
-   - **30–90 Days (Current Cycle)**.
-   - **90–180 Days (Overdue - Notice Required)**.
-   - **180–365 Days (Critical Delinquency)**.
-   - **365+ Days (Severe Arrears - Intervention Required)**.
-3. Click **Export PDF / Print View** to generate a clean, executive summary for the Commandery Board of Trustees or General Meeting.
-
----
-
-## 6. Welfare Treasurer: Welfare Fund Administration
-
-1. Navigate to **Welfare Hub** (`/registrar/welfare`).
-2. **Monthly Welfare Contributions**:
-   - Record monthly welfare contributions per member (`/registrar/welfare/contributions`).
-   - Track compliance against the monthly rate (`GH¢ 25.00/month`).
-3. **Benefit Disbursements**:
-   - Record fraternal payouts (`/registrar/welfare/disbursements`) for:
-     - Bereavement support (member, spouse, parent).
-     - Medical solidarity donations.
-     - Fraternal goodwill presentations.
-   - Operational expenses (bank charges, stationery) are tagged separately to preserve benefit metrics.
-4. **Welfare Arrears**:
-   - Review arrears tracking (`/registrar/welfare/arrears`) to identify brothers requiring fraternity support or welfare follow-up.
+- **Rates & Dues Engine (`/registrar/financials/rates`, `/registrar/financials/rates/history`)**:
+  - Configure annual assessment rates per membership tier (e.g., in `2026`: Regular `GH₵ 1,050.00`, Social `GH₵ 700.00`, Student `GH₵ 350.00`, New Initiate `GH₵ 525.00`; in `2025`: Regular `GH₵ 1,000.00`).
+  - **Age-Based Concessions**: `<70` = 100%, `70–74` = 25% discount, `75–79` = 50% discount, `80+` = 100% exempt (`GH₵ 0.00`).
+- **Mathematical Carryover Law**:
+  $$\text{Starting Balance}_{(Y+1)} = \text{Starting Balance}_{(Y)} + \text{Annual Assessment}_{(Y)} - \text{Total Payments}_{(Y)}$$
+- **Billing Execution**: Excludes `Deceased`, `Dismissed`, and `Transfer-Out` members automatically while preserving archived balances (`docs/FINANCIAL_ASSESSMENT_DATABASE_ARCHITECTURE.md`).
 
 ---
 
-## 7. Meeting Management & Attendance Operations
+## 6. Financial Registrar: Payments, Breakdown & Delinquency
 
-### A. Scheduling a Meeting
-1. Navigate to **Meetings** (`/registrar/meetings`).
-2. Click **Create Meeting** and configure:
-   - **Meeting Name & Type**: General Meeting, Officer Board, Emergency, or Drill.
-   - **Date & Start Time**.
-   - **GPS Geofence Center**: Latitude and longitude of the hall (e.g. Christ the King Parish Hall).
-   - **Geofence Radius**: Recommended `100m–150m`.
-
-### B. Monitoring Real-Time Check-Ins
-1. During the meeting, open the **Attendance Scanner** (`/registrar/meetings/[id]/scan`).
-2. Brothers checking in via mobile GPS appear automatically as **Present (GPS)**.
-3. For brothers without smartphones or arriving with digital ID cards, scan their QR code using the webcam or camera to log them as **Present (QR Scan)**.
-4. Use the search bar to execute a **Manual Check-In** if needed.
-
-### C. Reviewing Excuse Requests
-1. Access the **Pending Excuses** tab.
-2. Review the submitted reasons and select **Approve (Excused)** or **Decline (Absent)**.
+- **Payment Posting & MoMo Verification (`/registrar/financials/payments`, `/registrar/financials/verify`)**: Log cash/bank/MoMo installments or approve uploaded member MoMo receipts with screenshots.
+- **Member Financial Overview (`/registrar/financials/members`)**: View Table or Infographic Dashboard standings across all billed members.
+- **Monthly & Yearly Collections Breakdown (`/registrar/financials/breakdown`)**: Separates regular Annual Dues from **Voluntary Relief Appeals** (e.g., *Flood Victims*, *Dansoman Market Fire*) and displays expandable monthly payment logs.
+- **Delinquency & Executive Reports (`/registrar/financials/delinquency`, `/registrar/reports`, `/registrar/reports/dues-statements`, `/registrar/reports/good-standing`)**: Group delinquent accounts by aging brackets and generate bulk/individual statements.
 
 ---
 
-## 8. Automated Engagement & Reminder Engine
+## 7. Welfare Treasurer: 5-Year Ledger, FIFO Arrears, Grid & Audit Pack
 
-The Commandery utilizes an automated quarterly engagement workflow powered by Supabase Edge Functions and Resend:
+See `docs/WELFARE_DATABASE_ARCHITECTURE.md` for full schema and audited baseline (`2022–2026`).
 
-- **Schedule**: Executes quarterly (January, April, July, October).
-- **Communication Categorization**:
-  - *Appreciation*: For members with fully cleared accounts.
-  - *Encouragement*: For members who have paid 50%+ of their obligation.
-  - *Gentle Reminder*: For members between 25% and 50% settlement.
-  - *Delinquency Notice*: For members with zero payments recorded.
-  - *Registrar Intervention Case*: Creates an escalated case in `registrar_queues` for members with 2+ years of unpaid arrears.
-  - *Suspension Review*: Alerts the Worthy President and Registrar for accounts overdue by 3+ years.
-
----
-
-## 9. Financial Audit Trails & Governance
-
-To satisfy constitutional audit requirements:
-1. Navigate to **Financial Audit Trail** (`/registrar/financials/audit`).
-2. Every modification to rates, assessments, payments, and welfare entries is immutably logged with:
-   - User ID & Email of the acting officer.
-   - Exact timestamp.
-   - Pre-change values vs post-change values (JSON diff).
-   - Entity type and affected member ID.
-3. Click **Download Audit Pack** to export full CSV/PDF logs for the annual Commandery Audit Committee.
+- **Welfare Scheme Hub (`/registrar/welfare`)**: Summary cards link directly to URL-filtered views (e.g., `?tab=benefits&year=2026` for `View 2026 Payouts`, `?year=2026` for `View 2026 Dues Ledger`, `?tab=expenses` for `Operational Expenses`).
+- **Contributions Ledger (`/registrar/welfare/contributions`)**: Filter by year (`2022–2026`), search members/references, log monthly contributions (`GH₵ 25.00/mo`), export filtered CSVs, or reclassify miscategorized payments to Assessment Dues.
+- **Disbursements & Operational Expenses (`/registrar/welfare/disbursements`, `/registrar/welfare/categories`)**: Separate **Constitutional Member Benefits** (bereavement, medical, nuptial, childbirth, distress) from **Operational & Admin Expenses** (recorded against *Commandery Welfare Operational Account*).
+- **Welfare Arrears Matrix & Pre-2022 Balances (`/registrar/welfare/arrears`)**:
+  - Applies strict **3-Tier FIFO** (`Pre-2022 Opening` → `2022–Prior Year` → `Current Year`).
+  - Displays simple single-figure calculator columns (*Pre-2022*, *2022–2025*, *Current Year*, *Total Indebtedness*, *Current Year Paid*, *Ending Arrears*) plus clickable per-member FIFO breakdown modals and Pre-2022 opening balance editors.
+  - Automatically applies **80+ Senior Exemptions** and excludes non-active members from arrears lists while retaining historical contributions in the fund balance.
+- **Jan–Dec Monthly Grid & Cashflow (`/registrar/welfare/breakdown`)**:
+  - **Member Jan–Dec Grid**: Physical-notebook aligned 12-month matrix (`Jan–Apr | May–Dec`) with monthly column totals, filter pills, and CSV export.
+  - **Multi-Year & Monthly Cashflow**: Year-by-year summary (`2022–2026`) and expandable monthly inflows/outflows drilldown.
+- **Physical Ledger Import SOP**: Always count rows independently down the right-hand page (`MAY–DEC`) from Row #1 to avoid center-spine vertical row shift misattribution.
 
 ---
 
-*Commandery #500 Administration System — Built for fraternal integrity and operational excellence.*
+## 8. Meetings, St. Bernadette School Venue & QR Attendance
+
+- **Schedule & Configure Meetings (`/registrar/meetings`)**: Default venue is **St. Bernadette School** (configurable per event), with GPS geofence coordinates and radius (`100m–150m`).
+- **Live Scanner & Metrics (`/registrar/meetings/[meetingId]/scan`, `/registrar/meetings/metrics`, `/registrar/attendance/reports`)**: Track GPS check-ins, scan member Digital ID QR codes at the entrance, mark manual check-ins, approve/decline excuse requests, and export attendance registers.
+
+---
+
+## 9. Executive Audit Packs, Sanitized Audit Journals & Backups
+
+- **Executive Audit Packs (`/registrar/financials/audit-pack`, `/registrar/welfare/audit-pack`)**: Printable soft-copy reconciliation packs carrying the official electronic validity notice (**`Valid without physical signature`** — physical signatures are not required).
+- **Sanitized Audit Trails (`/registrar/financials/audit`, `/registrar/welfare/audit`)**:
+  - Display **Officer Full Name** (`Executed By`), action badge, target member, and plain-English **Journal Summary / Previous vs. Recorded Details**.
+  - Raw database table IDs (UUIDs), internal schema column names, and raw JSON payloads are **never exposed** in the UI, printouts, or CSV exports.
+- **Database Vault & Backups (`/registrar/backup`)**: Download verified snapshots or trigger administrative backups.
+
+---
+
+*KSJI Commandery #500 Administration System — Official Soft-Copy Operations Handbook.*

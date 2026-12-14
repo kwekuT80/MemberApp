@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import RegistrarShell from '@/components/layout/RegistrarShell';
 import { createClient } from '@/lib/supabase/client';
+import { fetchAllPaginated } from '@/lib/supabase/pagination';
 import PrintReportButton from '@/components/reports/PrintReportButton';
 
 export default function AuditPackPage() {
@@ -24,65 +25,63 @@ export default function AuditPackPage() {
     async function load() {
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const { data: prof } = await supabase.from('profiles').select('role').eq('id', user.id).single();
-        if (prof) setRole(prof.role);
-      }
 
-      // Fetch active members count (excluding Deceased/Dismissed per business rules)
-      const { count } = await supabase
-        .from('members')
-        .select('*', { count: 'exact', head: true })
-        .not('status', 'in', '("Dismissed","Transfer-Out","Deceased","System")')
-        .eq('is_deceased', false);
+      const [profRes, membersCountRes, assRes, pays, wContribs, wDisbs] = await Promise.all([
+        user ? supabase.from('profiles').select('role').eq('id', user.id).single() : Promise.resolve({ data: null }),
+        supabase
+          .from('members')
+          .select('id', { count: 'exact', head: true })
+          .not('status', 'in', '("Dismissed","Transfer-Out","Deceased","System")')
+          .eq('is_deceased', false),
+        supabase
+          .from('financial_assessments')
+          .select('annual_assessment, arrears_brought_forward')
+          .eq('year', year),
+        fetchAllPaginated((from, to) =>
+          supabase
+            .from('financial_payments')
+            .select('amount, month')
+            .eq('assessment_year', year)
+            .range(from, to)
+        ),
+        fetchAllPaginated((from, to) =>
+          supabase
+            .from('welfare_contributions')
+            .select('amount')
+            .eq('period_year', year)
+            .range(from, to)
+        ),
+        fetchAllPaginated((from, to) =>
+          supabase
+            .from('welfare_disbursements')
+            .select('amount, disbursement_date, category_name')
+            .range(from, to)
+        ),
+      ]);
 
-      setMembersCount(count || 0);
+      if (profRes.data) setRole(profRes.data.role);
+      setMembersCount(membersCountRes.count || 0);
 
-      // Fetch Dues Assessments for current year
-      const { data: ass } = await supabase
-        .from('financial_assessments')
-        .select('annual_assessment, arrears_brought_forward')
-        .eq('year', year);
-
-      if (ass) {
-        const total = ass.reduce((sum, a) => sum + Number(a.annual_assessment || 0) + Number(a.arrears_brought_forward || 0), 0);
+      if (assRes.data) {
+        const total = assRes.data.reduce((sum: number, a: any) => sum + Number(a.annual_assessment || 0) + Number(a.arrears_brought_forward || 0), 0);
         setDuesAssessed(total);
       }
-
-      // Fetch All Financial Payments for current year
-      const { data: pays } = await supabase
-        .from('financial_payments')
-        .select('*')
-        .eq('assessment_year', year);
 
       if (pays) {
         const isVol = (p: any) => {
           const m = String(p.month || '').toLowerCase();
           return m.includes('voluntary') || m.includes('appeal') || m.includes('relief') || m.includes('donation');
         };
-
-        const dues = pays.filter(p => !isVol(p)).reduce((sum, p) => sum + Number(p.amount || 0), 0);
-        const vol = pays.filter(p => isVol(p)).reduce((sum, p) => sum + Number(p.amount || 0), 0);
-
+        const dues = pays.filter((p: any) => !isVol(p)).reduce((sum: number, p: any) => sum + Number(p.amount || 0), 0);
+        const vol = pays.filter((p: any) => isVol(p)).reduce((sum: number, p: any) => sum + Number(p.amount || 0), 0);
         setDuesCollected(dues);
         setVoluntaryCollected(vol);
       }
 
-      // Fetch Welfare Contributions for current year
-      const { data: wContribs } = await supabase
-        .from('welfare_contributions')
-        .select('amount')
-        .eq('period_year', year);
-
       if (wContribs) {
-        const wTotal = wContribs.reduce((sum, c) => sum + Number(c.amount || 0), 0);
+        const wTotal = wContribs.reduce((sum: number, c: any) => sum + Number(c.amount || 0), 0);
         setWelfareCollected(wTotal);
       }
-
-      // Fetch Welfare Disbursements for current audit year
-      const { data: wDisbs } = await supabase
-        .from('welfare_disbursements')
-        .select('amount, disbursement_date, category_name');
 
       if (wDisbs) {
         const yearDisbursements = wDisbs.filter((d: any) => {
@@ -90,7 +89,6 @@ export default function AuditPackPage() {
           const dYear = new Date(d.disbursement_date).getFullYear();
           if (dYear !== year) return false;
 
-          // Exclude operational / administrative expenses
           const catName = (d.category_name || '').toLowerCase();
           const isExpense = catName.includes('operational') ||
             catName.includes('logistics') ||

@@ -1,4 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/server';
+import { fetchAllPaginated } from '@/lib/supabase/pagination';
 import crypto from 'crypto';
 import zlib from 'zlib';
 
@@ -10,10 +11,12 @@ export const BACKUP_TABLES = [
   'profiles',
   'roll_book_entries',
   'roll_book_audit_log',
+  'financial_assessments',
   'financial_payments',
   'rate_history',
   'financial_audit_log',
   'welfare_contributions',
+  'welfare_opening_balances',
   'welfare_disbursements',
   'welfare_categories',
   'welfare_contribution_rates',
@@ -112,25 +115,26 @@ export async function generateFullDatabaseBackup(): Promise<DatabaseVaultPayload
   const tableSummary: Record<string, number> = {};
   let totalRecords = 0;
 
-  for (const table of BACKUP_TABLES) {
-    try {
-      // Query up to 100,000 records per table using service role client
-      const { data, error } = await supabase.from(table).select('*').limit(100000);
-      if (error) {
-        console.warn(`[BackupService] Warning reading table ${table}:`, error.message);
-        tablesData[table] = [];
-        tableSummary[table] = 0;
-      } else {
-        const rows = data || [];
-        tablesData[table] = rows;
-        tableSummary[table] = rows.length;
-        totalRecords += rows.length;
-      }
-    } catch (err: any) {
-      console.warn(`[BackupService] Failed to export table ${table}:`, err?.message);
-      tablesData[table] = [];
-      tableSummary[table] = 0;
-    }
+  // Paginate every table (bypassing PostgREST 1,000-row cap) in bounded concurrent batches
+  const CONCURRENCY = 6;
+  for (let i = 0; i < BACKUP_TABLES.length; i += CONCURRENCY) {
+    const batch = BACKUP_TABLES.slice(i, i + CONCURRENCY);
+    await Promise.all(
+      batch.map(async (table) => {
+        try {
+          const rows = await fetchAllPaginated((from, to) =>
+            supabase.from(table).select('*').range(from, to)
+          );
+          tablesData[table] = rows;
+          tableSummary[table] = rows.length;
+          totalRecords += rows.length;
+        } catch (err: any) {
+          console.warn(`[BackupService] Warning reading table ${table}:`, err?.message);
+          tablesData[table] = [];
+          tableSummary[table] = 0;
+        }
+      })
+    );
   }
 
   const generatedAt = new Date().toISOString();

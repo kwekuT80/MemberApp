@@ -476,6 +476,9 @@ export async function createWelfareCategory(payload: {
 }
 
 // 3. Welfare Contributions CRUD
+const WELFARE_CONTRIB_LIST_SELECT =
+  'id, member_id, amount, payment_date, period_year, period_month, payment_method, reference_no, notes, members:member_id (first_name, surname, title)';
+
 export async function getWelfareContributions(filters?: {
   memberId?: string;
   year?: number;
@@ -486,7 +489,7 @@ export async function getWelfareContributions(filters?: {
   if (filters?.limit) {
     let query = supabase
       .from('welfare_contributions')
-      .select('*, members:member_id (first_name, surname, title), profiles:recorded_by (email)')
+      .select(WELFARE_CONTRIB_LIST_SELECT)
       .order('payment_date', { ascending: false })
       .order('id', { ascending: true });
 
@@ -496,13 +499,13 @@ export async function getWelfareContributions(filters?: {
 
     const { data, error } = await query;
     if (error) throw error;
-    return data || [];
+    return (data || []) as unknown as WelfareContribution[];
   }
 
-  return fetchAllPaginated((from, to) => {
+  return fetchAllPaginated<any>((from, to) => {
     let query = supabase
       .from('welfare_contributions')
-      .select('*, members:member_id (first_name, surname, title), profiles:recorded_by (email)')
+      .select(WELFARE_CONTRIB_LIST_SELECT)
       .order('payment_date', { ascending: false })
       .order('id', { ascending: true })
       .range(from, to);
@@ -510,7 +513,7 @@ export async function getWelfareContributions(filters?: {
     if (filters?.memberId) query = query.eq('member_id', filters.memberId);
     if (filters?.year) query = query.eq('period_year', filters.year);
     return query;
-  });
+  }) as Promise<WelfareContribution[]>;
 }
 
 export async function recordWelfareContribution(payload: {
@@ -758,9 +761,8 @@ export async function getWelfareAuditLog(filters?: {
   if (filters?.memberId) {
     query = query.eq('member_id', filters.memberId);
   }
-  if (filters?.limit) {
-    query = query.limit(filters.limit);
-  }
+  const effectiveLimit = filters?.limit ?? 200;
+  query = query.limit(effectiveLimit);
 
   const { data, error } = await query;
   if (error) throw error;
@@ -984,37 +986,20 @@ export async function reclassifyWelfareToDues(
   }
 }
 
-export async function getWelfareArrearsDetailedReport(): Promise<WelfareArrearsReport> {
-  const supabase = await createClient();
+function computeWelfareArrearsFromData(params: {
+  allMembers: any[];
+  contributions: any[];
+  ratesData: any[];
+  openingBalancesMap: Map<string, { openingArrears: number; notes: string | null }>;
+  openingBalancesTableMissing: boolean;
+}): WelfareArrearsReport {
+  const { allMembers, contributions, ratesData, openingBalancesMap, openingBalancesTableMissing } = params;
   const currentYear = new Date().getFullYear();
   const currentMonth = new Date().getMonth() + 1;
   const baseStartYear = 2022;
 
-  const allMembers = await fetchAllPaginated<any>((from, to) =>
-    supabase
-      .from('members')
-      .select('id, first_name, surname, title, date_of_birth, date_joined, status, is_deceased, date_of_death, date_of_dismissal, transfer_to')
-      .order('surname')
-      .range(from, to)
-  );
-
   const eligibleMembers = (allMembers || []).filter(isEligibleWelfareMember);
-
   const eligibleMemberIds = new Set(eligibleMembers.map(m => m.id));
-
-  // 2. Fetch all welfare contributions
-  const contributions = await fetchAllPaginated<any>((from, to) => 
-    supabase
-      .from('welfare_contributions')
-      .select('id, member_id, amount, payment_date, period_year, period_month')
-      .range(from, to)
-  );
-
-  // 3. Fetch rates map & pre-2022 brought-forward opening arrears
-  const [{ data: ratesData }, { map: openingBalancesMap, tableMissing: openingBalancesTableMissing }] = await Promise.all([
-    supabase.from('welfare_contribution_rates').select('year, monthly_rate'),
-    fetchWelfareOpeningBalancesMap(supabase),
-  ]);
   const ratesMap = new Map<number, number>(
     (ratesData || []).map((r: any) => [r.year, Number(r.monthly_rate)])
   );
@@ -1264,11 +1249,41 @@ export async function getWelfareArrearsDetailedReport(): Promise<WelfareArrearsR
   };
 }
 
-export async function getWelfareBreakdownDataset() {
+export async function getWelfareArrearsDetailedReport(): Promise<WelfareArrearsReport> {
+  const supabase = await createClient();
+
+  const [allMembers, contributions, ratesRes, openingRes] = await Promise.all([
+    fetchAllPaginated<any>((from, to) =>
+      supabase
+        .from('members')
+        .select('id, first_name, surname, title, date_of_birth, date_joined, status, is_deceased, date_of_death, date_of_dismissal, transfer_to')
+        .order('surname')
+        .range(from, to)
+    ),
+    fetchAllPaginated<any>((from, to) =>
+      supabase
+        .from('welfare_contributions')
+        .select('id, member_id, amount, payment_date, period_year, period_month')
+        .range(from, to)
+    ),
+    supabase.from('welfare_contribution_rates').select('year, monthly_rate'),
+    fetchWelfareOpeningBalancesMap(supabase),
+  ]);
+
+  return computeWelfareArrearsFromData({
+    allMembers,
+    contributions,
+    ratesData: ratesRes.data || [],
+    openingBalancesMap: openingRes.map,
+    openingBalancesTableMissing: openingRes.tableMissing,
+  });
+}
+
+export async function getWelfareBreakdownDataset(options?: { includeArrears?: boolean }) {
   const supabase = await createClient();
 
   const [members, contributions, disbursements, ratesRes, openingRes] = await Promise.all([
-    fetchAllPaginated((from, to) =>
+    fetchAllPaginated<any>((from, to) =>
       supabase
         .from('members')
         .select('id, title, first_name, other_names, surname, status, is_deceased, date_of_birth, date_joined, date_of_death, date_of_dismissal, transfer_to')
@@ -1276,11 +1291,34 @@ export async function getWelfareBreakdownDataset() {
         .order('first_name', { ascending: true })
         .range(from, to)
     ),
-    getWelfareContributions(),
-    getWelfareDisbursements(),
-    supabase.from('welfare_contribution_rates').select('*').order('year', { ascending: false }),
+    fetchAllPaginated<any>((from, to) =>
+      supabase
+        .from('welfare_contributions')
+        .select('id, member_id, amount, payment_date, period_year, period_month, payment_method, reference_no')
+        .order('payment_date', { ascending: false })
+        .order('id', { ascending: true })
+        .range(from, to)
+    ),
+    fetchAllPaginated<any>((from, to) =>
+      supabase
+        .from('welfare_disbursements')
+        .select('id, member_id, category_name, amount, disbursement_date, payment_method, notes')
+        .order('disbursement_date', { ascending: false })
+        .range(from, to)
+    ),
+    supabase.from('welfare_contribution_rates').select('id, year, monthly_rate').order('year', { ascending: false }),
     fetchWelfareOpeningBalancesMap(supabase),
   ]);
+
+  const memberNameLookup = new Map<string, { first_name: string; surname: string; title?: string }>();
+  (members || []).forEach((m: any) => {
+    memberNameLookup.set(m.id, { first_name: m.first_name, surname: m.surname, title: m.title });
+  });
+
+  const hydratedDisbursements = (disbursements || []).map((d: any) => ({
+    ...d,
+    members: d.member_id ? memberNameLookup.get(d.member_id) : undefined,
+  }));
 
   const openingBalances: Array<{ member_id: string; opening_arrears: number; notes: string | null }> = [];
   openingRes.map.forEach((val, memberId) => {
@@ -1291,11 +1329,22 @@ export async function getWelfareBreakdownDataset() {
     });
   });
 
+  const arrearsReport = options?.includeArrears
+    ? computeWelfareArrearsFromData({
+        allMembers: members || [],
+        contributions: contributions || [],
+        ratesData: ratesRes.data || [],
+        openingBalancesMap: openingRes.map,
+        openingBalancesTableMissing: openingRes.tableMissing,
+      })
+    : null;
+
   return {
     members: members || [],
     contributions: contributions || [],
-    disbursements: disbursements || [],
+    disbursements: hydratedDisbursements,
     rates: ratesRes.data || [],
     openingBalances,
+    arrearsReport,
   };
 }

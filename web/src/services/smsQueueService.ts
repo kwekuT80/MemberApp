@@ -490,12 +490,28 @@ export async function getSmsQueueOverview({
     items: [],
   };
 
-  // Query recent status rollup rows (last 1000 queue jobs for lightweight aggregation)
-  const { data: statsRows, error: statsErr } = await db
+  let itemsQuery = db
     .from('sms_dispatch_queue')
-    .select('id, batch_id, batch_label, status, segments_count, created_at')
-    .order('created_at', { ascending: false })
-    .limit(1000);
+    .select('id, batch_id, batch_label, member_id, recipient_name, phone_number, message_body, template_id, encoding, segments_count, scheduled_for, status, attempts, max_attempts, last_error, provider_message_id, dispatched_at, created_at, updated_at')
+    .order('scheduled_for', { ascending: false })
+    .limit(limit);
+
+  if (statusFilter && statusFilter !== 'all') {
+    itemsQuery = itemsQuery.eq('status', statusFilter);
+  }
+  if (batchId) {
+    itemsQuery = itemsQuery.eq('batch_id', batchId);
+  }
+
+  // Query rollup rows and filtered queue items in parallel
+  const [{ data: statsRows, error: statsErr }, { data: itemsData }] = await Promise.all([
+    db
+      .from('sms_dispatch_queue')
+      .select('id, batch_id, batch_label, status, segments_count, created_at')
+      .order('created_at', { ascending: false })
+      .limit(1000),
+    itemsQuery,
+  ]);
 
   if (statsErr) {
     if (isQueueTableMissingError(statsErr)) {
@@ -569,21 +585,6 @@ export async function getSmsQueueOverview({
       if (r.status === 'failed') b.failed++;
     }
   }
-
-  let itemsQuery = db
-    .from('sms_dispatch_queue')
-    .select('*')
-    .order('scheduled_for', { ascending: false })
-    .limit(limit);
-
-  if (statusFilter && statusFilter !== 'all') {
-    itemsQuery = itemsQuery.eq('status', statusFilter);
-  }
-  if (batchId) {
-    itemsQuery = itemsQuery.eq('batch_id', batchId);
-  }
-
-  const { data: itemsData } = await itemsQuery;
 
   return {
     tableReady: true,

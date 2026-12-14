@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
+import { fetchAllPaginated } from '@/lib/supabase/pagination';
 
 type TabMode = 'dues' | 'welfare' | 'donations';
 
@@ -88,17 +89,47 @@ export default function BreakdownClient() {
       setLoading(true);
       try {
         const [
-          { data: rawMembers },
-          { data: rawAssessments },
-          { data: rawPayments },
-          { data: rawWelfare },
-          { data: rawDisbursements }
+          rawMembers,
+          rawAssessments,
+          rawPayments,
+          rawWelfare,
+          rawDisbursements
         ] = await Promise.all([
-          supabase.from('members').select('id, first_name, surname, title, phone, status, is_deceased'),
-          supabase.from('financial_assessments').select('*').order('year', { ascending: false }),
-          supabase.from('financial_payments').select('*').order('payment_date', { ascending: false }),
-          supabase.from('welfare_contributions').select('*').order('period_year', { ascending: false }),
-          supabase.from('welfare_disbursements').select('*, welfare_categories(name)').order('disbursement_date', { ascending: false })
+          fetchAllPaginated((from, to) =>
+            supabase
+              .from('members')
+              .select('id, first_name, surname, title, phone, status, is_deceased')
+              .range(from, to)
+          ),
+          fetchAllPaginated((from, to) =>
+            supabase
+              .from('financial_assessments')
+              .select('id, member_id, year, arrears_brought_forward, annual_assessment')
+              .order('year', { ascending: false })
+              .range(from, to)
+          ),
+          fetchAllPaginated((from, to) =>
+            supabase
+              .from('financial_payments')
+              .select('id, member_id, assessment_year, month, amount, payment_date, payment_method, reference_no')
+              .order('payment_date', { ascending: false })
+              .range(from, to)
+          ),
+          fetchAllPaginated((from, to) =>
+            supabase
+              .from('welfare_contributions')
+              .select('id, member_id, amount, payment_date, period_year, period_month, payment_method, reference_no')
+              .order('period_year', { ascending: false })
+              .order('id', { ascending: true })
+              .range(from, to)
+          ),
+          fetchAllPaginated((from, to) =>
+            supabase
+              .from('welfare_disbursements')
+              .select('id, member_id, amount, disbursement_date, category_name, notes, welfare_categories(name)')
+              .order('disbursement_date', { ascending: false })
+              .range(from, to)
+          ),
         ]);
 
         const map = new Map<string, any>();

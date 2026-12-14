@@ -1,156 +1,147 @@
 # KSJI Commandery #500 — Member User Manual
 
-Welcome to the official **Knights of St. John International (KSJI) Commandery #500 Member Portal and Mobile Application**. This manual guides brothers through accessing their digital records, tracking financial standing, generating digital ID cards, submitting payment receipts, and checking into Commandery meetings.
+Welcome to the official **Knights of St. John International (KSJI) St. Margaret-Mary Commandery #500 Member Portal and Mobile Application** (`https://app.ksji500.org`). This manual guides brothers through accessing their digital records, tracking assessment dues and 3-tier FIFO welfare standing, viewing exemplification cohorts, generating soft-copy credentials, submitting MoMo payment receipts, and checking into Commandery meetings.
 
 ---
 
 ## Table of Contents
 1. [Accessing Your Account](#1-accessing-your-account)
 2. [The Member Dashboard (`/me`)](#2-the-member-dashboard-me)
-3. [Digital Membership ID Card](#3-digital-membership-id-card)
-4. [Maintaining Your Service Dossier](#4-maintaining-your-service-dossier)
-5. [Financial Ledger & Dues Tracking](#5-financial-ledger--dues-tracking)
-6. [Submitting MoMo Payment Receipts](#6-submitting-momo-payment-receipts)
-7. [Welfare Scheme Overview](#7-welfare-scheme-overview)
-8. [Personal Standing Report](#8-personal-standing-report)
-9. [Meeting Attendance & Check-In](#9-meeting-attendance--check-in)
+3. [Digital ID Card & Good Standing Certificate](#3-digital-id-card--good-standing-certificate)
+4. [Service Dossier, Exemplifications & Uniform Tracking](#4-service-dossier-exemplifications--uniform-tracking)
+5. [Commandery Governance, Officers & Initiation Cohort](#5-commandery-governance-officers--initiation-cohort)
+6. [Financial Ledger, Annual Dues & Statements](#6-financial-ledger-annual-dues--statements)
+7. [Submitting MoMo & Bank Payment Receipts](#7-submitting-momo--bank-payment-receipts)
+8. [Welfare Scheme & 3-Tier FIFO Breakdown](#8-welfare-scheme--3-tier-fifo-breakdown)
+9. [Personal Standing Report](#9-personal-standing-report)
+10. [Meeting Attendance, St. Bernadette School Venue & Check-In](#10-meeting-attendance-st-bernadette-school-venue--check-in)
 
 ---
 
 ## 1. Accessing Your Account
 
 ### Web Portal
-- Navigate to the Commandery portal URL (e.g. `https://app.ksji500.org`).
-- Enter your registered email address and password.
-- If accessing for the first time, click **Register**, fill in your details, select **Commandery #500**, and submit. The Commandery Registrar will verify and link your account to your master record.
+- Open `https://app.ksji500.org` in any browser.
+- Sign in with your registered email address and password.
+- First-time members can register and select **Commandery #500**; the Commandery Registrar verifies and links your login to your existing master roll record.
 
 ### Mobile App (Android)
-- Open the **Member Registration App** on your Android device.
-- Log in with your email and password. Your device securely maintains your active session.
-- If you forget your password, click **Forgot Password** on either platform to receive a secure reset link by email.
+- Open the **KSJI Member App** on your Android device and sign in with the same email and password.
+- Use **Forgot Password** (`/forgot-password`) on either platform if you need a password reset link.
+
+### Data Privacy (Act 843)
+- You can review how Commandery #500 protects member records at `/privacy`.
 
 ---
 
 ## 2. The Member Dashboard (`/me`)
 
-Upon logging in, you land on your personal **Overview**:
-- **Fraternal Title & Name**: Displays your full name and correct honorific (*Noble Brother* for N/B, or *Brother*).
-- **Good Standing Indicator**: Shows whether your dues and welfare obligations meet the constitutionally required threshold for full fraternal privileges.
-- **Cadet / Commandery Details**: Displays Commandery #500, baptismal records, and active rank.
-- **Birthdays Widget**: Highlights fellow brothers celebrating birthdays in the current month.
-- **Quick Action Bar**: One-click navigation to your ID card, payment receipt submission, dues ledger, and personal reports.
+After signing in, your personal dashboard displays:
+- **Fraternal Title & Name**: Correct honorific (*Noble Brother / N/B* or *Brother / Bro.*).
+- **Good Standing Status**: Real-time summary showing whether your annual dues and welfare standing satisfy Commandery #500 constitutional thresholds.
+- **Commandery & Rank Summary**: Initiation date, active military/exemplification rank, and years of service.
+- **Birthdays & Quick Actions**: Highlights brothers celebrating birthdays and provides direct shortcuts to your ID Card, Dues Statement, Welfare Ledger, MoMo Upload, and Personal Report.
 
 ---
 
-## 3. Digital Membership ID Card
+## 3. Digital ID Card & Good Standing Certificate
 
-Your digital ID card serves as an official credential for fraternal verification and meetings.
+### Digital Membership ID Card (`/me/id-card`)
+- Displays your official portrait photo, title, rank, Commandery #500 crest, and a unique verifiable **QR Code**.
+- Officers can scan your QR code at meetings or events to verify active membership in real time.
+- Click **Download / Print ID Card** to save a copy for offline presentation.
 
-1. Navigate to **Digital ID Card** (`/me/id-card` on web or via mobile menu).
-2. The card displays:
-   - Your official portrait photograph.
-   - Rank, title, and current Commandery affiliation.
-   - Commandery #500 official crest and seal.
-   - A unique, cryptographically verifiable **QR Code**.
-3. **Verification**: Officers can scan your QR code with the mobile scanner to confirm active membership and good standing in real time.
-4. **Export**: Click **Download / Print ID Card** to generate an offline PDF copy.
+### Good Standing Certificate (`/me/certificate`)
+- Generates an official soft-copy **Certificate of Good Standing** complete with verification QR code.
+- **Electronic Validity**: All Commandery #500 soft-copy certificates and statements are issued electronically from verified Commandery records and are **valid in soft copy without physical signature**.
 
 ---
 
-## 4. Maintaining Your Service Dossier
+## 4. Service Dossier, Exemplifications & Uniform Tracking
 
-Your service dossier preserves your history in the Order. You can view and update each section directly:
+Update and review your fraternal history directly from your `/me` sidebar:
+- **Personal Bio (`/me/edit`)**: Phone numbers, email, residential/postal addresses, profession, and hometown.
+- **Exemplification History (`/me/exemplification`)**: Tracks your progression through KSJI exemplifications:
+  - *1st Degree (Initiation)*
+  - *2nd & 3rd Degrees*
+  - *4th Degree (Chevalier)* — eligibility tracks **3+ years from your Date of 1st Uniform Use**.
+  - *Noble Degree (5th / Nobles Temple)* — eligibility checks **10+ years of 1st Uniform Use** or **15+ years of Commandery service** (4th Degree is *not* required as a prerequisite).
+- **Uniform & Military Ranks (`/me/military`)**: Record your **Date of 1st Uniform Use**, uniform blessing date, and commissioned ranks. Keeping your 1st Uniform Use date accurate ensures automatic eligibility alerts for the 4th and Noble Degrees.
+- **Positions Held (`/me/positions`)**: Offices held at Local, Battalion, District, Regimental, Grand, or Supreme levels.
+- **Family & Emergency Contacts (`/me/family`, `/me/emergency`)**: Spouse, children, dependents, and next-of-kin contacts.
 
-- **Main Bio (`/me/edit`)**: Personal contact info, residential and postal addresses, profession, and hometown.
-- **Exemplification (`/me/education`)**: Your progression through the Degrees of the Order:
-  - *1st Degree*
-  - *2nd & 3rd Degree*
-  - *4th Degree (Chevaliers)*
-  - *Noble Degree (Nobles Temple)*
-- **Uniform & Military Ranks (`/me/military`)**: Record of uniform blessing, commission dates, and active ranks.
-- **Positions Held (`/me/positions`)**: Past and current elected or appointed offices at Local, Battalion, District, Regimental, Grand, or Supreme levels.
-- **Family & Emergency Contacts (`/me/family`, `/me/emergency`)**: Spouse, children, dependents, and emergency points of contact.
-
-> *Note: Updates to critical identity fields (e.g. date of birth, name changes) are submitted to the Registrar for audit verification before being finalized in the master roll.*
-
----
-
-## 5. Financial Ledger & Dues Tracking
-
-Navigate to **Financials & Dues** (`/me/financials`) to view your real-time financial standing:
-
-### Ledger Components
-- **Arrears Brought Forward**: Any unpaid balance rolled over from prior years.
-- **Annual Assessment**: The dues assessment for the active calendar year (reflecting applicable age-based discounts).
-- **Total Obligation**: The sum of prior arrears and the current year's assessment.
-- **Total Paid**: All payments officially verified and recorded by the Financial Registrar.
-- **Outstanding Balance**: The remaining amount due. A balance of `GH¢ 0.00` indicates your account is cleared.
-
-### Payment Timeline & Benchmarks
-- **1st Half Benchmark (by August 31)**: Requires payment of all prior arrears plus at least 50% of the current year's assessment to maintain good standing.
-- **2nd Half Benchmark (by September 1)**: Requires 100% full settlement of all obligations.
+> *Critical identity fields (such as legal name changes or date of birth corrections) are reviewed by the Registrar before updating the master roll.*
 
 ---
 
-## 6. Submitting MoMo Payment Receipts
+## 5. Commandery Governance, Officers & Initiation Cohort
 
-When you make a payment via Mobile Money (MoMo) or bank transfer, you can upload your confirmation receipt directly to expedite reconciliation:
-
-1. Navigate to **Submit MoMo Receipt** (`/me/payments/upload`).
-2. Fill in the submission form:
-   - **Amount Paid (GH¢)**: Enter the exact amount sent.
-   - **Payment Date**: The date the transaction was completed.
-   - **Transaction ID / Reference**: The SMS confirmation reference code from MTN MoMo, Telecel Cash, or your bank.
-   - **Payment Type**: Select *Annual Assessment / Dues* or *Welfare Contribution*.
-   - **Receipt Screenshot**: Attach a screenshot of your MoMo SMS or payment slip.
-3. Click **Submit Receipt**.
-4. Your receipt enters the Financial Registrar's verification queue. Once approved, your ledger updates automatically.
+- **Initiation Cohort (`/me/cohort`)**: See brothers initiated around your cohort and brothers exemplified into the same degree on the same date.
+- **Commandery Governance (`/me/governance`)**: View the current Board of Trustees (BOT) and committee leadership.
+- **Commandery Officers (`/me/officers`)**: View current elected and appointed officers of Commandery #500.
+- **Worthy Presidents (`/me/presidents`)**: Browse the Roll of Past and Present Worthy Presidents.
 
 ---
 
-## 7. Welfare Scheme Overview
+## 6. Financial Ledger, Annual Dues & Statements
 
-Navigate to **Welfare Scheme** (`/me/welfare`) to review your participation in the Commandery Welfare Scheme:
-- **Monthly Welfare Rate**: Standard monthly welfare dues (e.g. `GH¢ 25.00/month`).
-- **Cumulative Contributions**: Total contributions credited to your welfare ledger from your effective start date (joined date or ledger inception).
-- **Senior 80+ Exemption**: Brothers who attain age 80 are automatically recognized as Senior Exempt, with expected contributions waived in gratitude for lifetime service.
-- **Benefit Entitlements**: Review welfare provisions (bereavement support, medical solidarity, and fraternal benefits) according to Commandery bylaws.
+Navigate to **Financials & Dues** (`/me/financials`) and **Annual Dues Statement** (`/me/financials/statement`):
 
----
+### Key Columns & Terms
+- **Arrears Brought Forward**: Ending balance carried over from the prior assessment year (positive = balance owed; negative = advance credit).
+- **Annual Assessment**: Dues assessed for the current year (`GH₵ 1,050.00` regular rate in `2026`, with age concessions: **25% discount** for ages `70–74`, **50% discount** for ages `75–79`, and **100% exemption** at `80+`).
+- **Voluntary Relief Appeals**: Special collections (such as Flood Relief or Dansoman Market Fire support) are tracked separately from mandatory annual dues.
+- **Total Paid & Outstanding Balance**: Sum of payments credited to that year and remaining balance (`GH₵ 0.00` means cleared).
 
-## 8. Personal Standing Report
-
-Need an official statement for Battalion, District, or Grand Commandery functions?
-
-1. Navigate to **Personal Report** (`/me/report`).
-2. The system generates a comprehensive **Fraternal & Financial Standing Statement** detailing:
-   - Your current Good Standing certification.
-   - Assessment and payment breakdown for the year.
-   - Welfare scheme compliance status.
-   - Official Commandery #500 seal and authentication timestamp.
-3. Click **Print / Save as PDF** to generate an official document suitable for submission to higher echelons or transferring commanderies.
+### Constitutional Settlement Benchmarks
+- **1st Half Benchmark (Aug 31)**: Clear all prior arrears plus at least 50% of current-year dues.
+- **2nd Half Benchmark (Sep 1 onward)**: 100% settlement of total dues obligation.
 
 ---
 
-## 9. Meeting Attendance & Check-In
+## 7. Submitting MoMo & Bank Payment Receipts
 
-Commandery #500 tracks attendance to ensure constitutional participation:
-
-### GPS Geofenced Check-In (Mobile App)
-1. When you arrive at the meeting venue (within the designated perimeter), open the mobile app.
-2. Tap **Attendance Check-In**.
-3. Allow location permissions when prompted. The app verifies your presence within the venue geofence and registers you as **Present (GPS)**.
-
-### QR Code Check-In
-1. If GPS is unavailable or indoors, present your **Digital ID Card** to the Registrar at the entrance.
-2. The officer scans your QR code to immediately mark you as **Present (QR Scan)**.
-
-### Submitting an Excuse for Absence
-If you are unable to attend a meeting due to illness, official duty, or bereavement:
-1. Navigate to **Attendance** (`/me/attendance`).
-2. Select the upcoming meeting and click **Submit Excuse**.
-3. Provide your reason and submit. The Registrar will review and update your status to **Excused** upon approval.
+1. Open **Upload Payment Receipt** (`/me/payments/upload`).
+2. Enter **Amount Paid (`GH₵`)**, **Payment Date**, **Transaction ID / Reference**, and choose **Payment Type** (*Annual Assessment Dues* or *Welfare Contribution*).
+3. Attach a clear screenshot of your Mobile Money SMS or bank transfer confirmation.
+4. Click **Submit Receipt**. Once reconciled by the Financial Registrar or Welfare Treasurer, your ledger updates automatically.
 
 ---
 
-*For support, inquiries, or account corrections, please contact the Commandery Registrar or Financial Registrar.*
+## 8. Welfare Scheme & 3-Tier FIFO Breakdown
+
+Navigate to **Welfare Scheme** (`/me/welfare`) to inspect your personal welfare dues and calculator breakdown:
+
+### Standard Rate & Senior Exemption
+- Standard welfare contribution rate: **`GH₵ 25.00/month`** (`GH₵ 300.00/year`).
+- **Senior 80+ Exemption**: Active brothers aged `80` and above are automatically recognized as **Senior Exempt** (`GH₵ 0.00` expected).
+
+### How Payments Are Applied (3-Tier FIFO Principle)
+Under Commandery #500 Welfare accounting, payments settle your **oldest welfare arrears first (First-In, First-Out)**:
+1. **Pre-2022 Opening Arrears** (legacy balances prior to 2022) — settled **1st**.
+2. **2022–Prior Year Arrears** (e.g. `2022–2025` digital-era ledger) — settled **2nd**.
+3. **Current Calendar Year** (`2026`) — settled **3rd**.
+
+Your `/me/welfare` card displays plain, single-figure calculator columns so you can verify your standing immediately:
+$$\text{Total Indebtedness} = \text{Pre-2022 Opening} + \text{2022–Prior Year Opening} + \text{Current Year Expected} - \text{Prior Credit}$$
+$$\text{Amount Remaining Due} = \max\left(0,\ \text{Total Indebtedness} - \text{Current Year Paid}\right)$$
+
+---
+
+## 9. Personal Standing Report
+
+Open **Personal Report** (`/me/report`) to generate a consolidated printable PDF/soft-copy **Member Fraternal, Dues & Welfare Standing Report** bearing the Commandery #500 crest, verification status, and electronic issuance notice (**valid in soft copy without physical signature**).
+
+---
+
+## 10. Meeting Attendance, St. Bernadette School Venue & Check-In
+
+Commandery #500 regular meetings are held at **St. Bernadette School** (unless otherwise announced for special exemplifications or joint events).
+
+- **GPS Geofenced Check-In (Mobile App)**: When within the meeting perimeter at **St. Bernadette School**, tap **Attendance Check-In** and allow location access to record **Present (GPS)**.
+- **QR Code Check-In**: Show your **Digital ID Card** (`/me/id-card`) at the entrance for instant **Present (QR Scan)** check-in.
+- **Excuse Requests (`/me/meetings`, `/me/attendance`)**: Select an upcoming meeting and submit an excuse with your reason for Registrar review.
+
+---
+
+*For assistance or record inquiries, contact the Commandery Registrar, Financial Registrar, or Welfare Treasurer.*
