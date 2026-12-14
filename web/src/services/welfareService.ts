@@ -1048,6 +1048,15 @@ export async function getWelfareArrearsDetailedReport(): Promise<WelfareArrearsR
 
     const yearlyMap = memberYearlyContribMap.get(m.id) || new Map<number, number>();
     const currentYearPaid = yearlyMap.get(currentYear) || 0;
+    let pre2022LedgerPaid = 0;
+    let past2022ToLastLedgerPaid = 0;
+    yearlyMap.forEach((yrAmt, yrKey) => {
+      if (yrKey < 2022) {
+        pre2022LedgerPaid += yrAmt;
+      } else if (yrKey >= 2022 && yrKey < currentYear) {
+        past2022ToLastLedgerPaid += yrAmt;
+      }
+    });
 
     const fifo = allocateWelfareArrearsFIFO({
       expectedCumulative,
@@ -1112,6 +1121,8 @@ export async function getWelfareArrearsDetailedReport(): Promise<WelfareArrearsR
       past2022ToLastOpeningArrears: fifo.past2022ToLastOpeningArrears,
       past2022ToLastArrears: fifo.past2022ToLastArrears,
       pre2022OpeningArrears: fifo.pre2022OpeningArrears,
+      pre2022LedgerPaid,
+      past2022ToLastLedgerPaid,
       pre2022AtStartOfYear: fifo.pre2022AtStartOfYear,
       pre2022Paid: fifo.pre2022Paid,
       pre2022Arrears: fifo.pre2022Arrears,
