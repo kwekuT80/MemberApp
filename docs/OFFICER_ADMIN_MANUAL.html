@@ -9,30 +9,29 @@
   <style>
     @page { size: A4; margin: 18mm 16mm 20mm 16mm; @bottom-right { content: counter(page); font-family: 'Inter', sans-serif; font-size: 9pt; color: #64748b; } }
     * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 10.2pt; line-height: 1.58; color: #1e293b; background: #ffffff; margin: 0; padding: 0; }
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 10pt; line-height: 1.56; color: #1e293b; background: #ffffff; margin: 0; padding: 0; }
     .cover-header { background: linear-gradient(135deg, #0A1628 0%, #162440 60%, #1C3058 100%); color: #ffffff; padding: 34px 32px; border-radius: 12px; margin-bottom: 24px; border-bottom: 4px solid #C9A84C; box-shadow: 0 4px 14px rgba(10, 22, 40, 0.15); }
     .cover-eyebrow { font-size: 9pt; font-weight: 800; letter-spacing: 2px; color: #C9A84C; text-transform: uppercase; margin-bottom: 8px; }
     .doc-title { font-family: 'Cinzel', serif; font-size: 21pt; font-weight: 800; color: #ffffff; margin: 0 0 8px 0; line-height: 1.25; }
     .doc-subtitle { font-size: 10.5pt; color: #cbd5e1; margin: 0; font-weight: 400; }
-    h2.section-title { font-family: 'Cinzel', serif; font-size: 13pt; font-weight: 700; color: #0A1628; border-bottom: 2px solid #C9A84C; padding-bottom: 5px; margin-top: 24px; margin-bottom: 10px; page-break-after: avoid; }
-    h3.subsection-title { font-size: 10.8pt; font-weight: 700; color: #162440; margin-top: 14px; margin-bottom: 6px; page-break-after: avoid; }
-    p { margin: 0 0 9px 0; color: #334155; }
+    h2.section-title { font-family: 'Cinzel', serif; font-size: 12.8pt; font-weight: 700; color: #0A1628; border-bottom: 2px solid #C9A84C; padding-bottom: 5px; margin-top: 22px; margin-bottom: 10px; page-break-after: avoid; }
+    p { margin: 0 0 8px 0; color: #334155; }
     ul, ol { margin: 0 0 10px 0; padding-left: 22px; }
     li { margin-bottom: 4px; color: #334155; }
     a { color: #1d4ed8; text-decoration: none; font-weight: 600; }
-    code { font-family: 'JetBrains Mono', monospace; font-size: 8.8pt; background: #f1f5f9; color: #0f172a; padding: 2px 5px; border-radius: 4px; border: 1px solid #e2e8f0; }
-    .callout { padding: 11px 15px; border-radius: 8px; margin: 12px 0; font-size: 9.6pt; line-height: 1.5; page-break-inside: avoid; }
+    code { font-family: 'JetBrains Mono', monospace; font-size: 8.6pt; background: #f1f5f9; color: #0f172a; padding: 2px 5px; border-radius: 4px; border: 1px solid #e2e8f0; }
+    .callout { padding: 11px 15px; border-radius: 8px; margin: 12px 0; font-size: 9.5pt; line-height: 1.5; page-break-inside: avoid; }
     .callout-info { background: #FDF9EE; border-left: 4px solid #C9A84C; color: #785A18; }
     .callout-danger { background: #FEF2F2; border-left: 4px solid #DC2626; color: #991B1B; }
     .table-container { margin: 12px 0 16px 0; }
-    table { width: 100%; border-collapse: collapse; font-size: 9.2pt; }
+    table { width: 100%; border-collapse: collapse; font-size: 9pt; }
     th { background: #0A1628; color: #ffffff; text-align: left; padding: 8px 10px; font-weight: 700; border: 1px solid #0A1628; }
     td { padding: 7px 10px; border: 1px solid #cbd5e1; color: #334155; }
     tr:nth-child(even) { background: #f8fafc; }
-    hr.divider { border: 0; height: 1px; background: #e2e8f0; margin: 20px 0; }
-    .validity-footer { margin-top: 26px; padding: 14px 18px; border-radius: 8px; background: #F8FAFC; border: 1px solid #CBD5E1; text-align: center; font-size: 9pt; color: #475569; page-break-inside: avoid; }
+    hr.divider { border: 0; height: 1px; background: #e2e8f0; margin: 18px 0; }
+    .validity-footer { margin-top: 24px; padding: 14px 18px; border-radius: 8px; background: #F8FAFC; border: 1px solid #CBD5E1; text-align: center; font-size: 9pt; color: #475569; page-break-inside: avoid; }
     @media print {
-      body { font-size: 9.8pt; }
+      body { font-size: 9.6pt; }
       .cover-header { border-radius: 0; margin: -18mm -16mm 14mm -16mm; padding: 22mm 18mm 14mm 18mm; }
       table, tr, td, th { break-inside: avoid; }
     }
@@ -47,105 +46,106 @@
     <div class="cover-header">
       <div class="cover-eyebrow">Knights of St. John International • St. Margaret-Mary Commandery #500</div>
       <div class="doc-title">Officer &amp; Admin Operations Handbook</div>
-      <div class="doc-subtitle">Standard Operating Procedures • Updated Edition (December 2026) • Accra, Ghana</div>
+      <div class="doc-subtitle">Complete Administrative Reference • Updated December 2026 • Accra, Ghana</div>
     </div>
 
-    <p>This handbook documents end-to-end administrative workflows for elevated Commandery officers: <strong>Registrar</strong>, <strong>Financial Registrar</strong>, <strong>Welfare Treasurer</strong>, and <strong>Super Administrator</strong>.</p>
+    <p>This handbook defines every screen, standard operating procedure, and constitutional safeguard for elevated Commandery officers: <strong>Registrar</strong>, <strong>Financial Registrar</strong>, <strong>Welfare Treasurer</strong>, and <strong>Super Administrator</strong>.</p>
 
     <h2 class="section-title">Table of Contents</h2>
     <ol>
-      <li><a href="#o1">Role Hierarchy, Data Integrity &amp; Non-Deletion Policy</a></li>
-      <li><a href="#o2">Registrar: Membership, Dossiers &amp; Transfers</a></li>
-      <li><a href="#o3">Governance, Jubilees &amp; Exemplification Readiness</a></li>
-      <li><a href="#o4">Broadcasts, True Message Previews &amp; SMS Queue</a></li>
-      <li><a href="#o5">Financial Registrar: Rates, Annual Billing &amp; Carryover Law</a></li>
-      <li><a href="#o6">Financial Registrar: Payments, Breakdown &amp; Delinquency</a></li>
-      <li><a href="#o7">Welfare Treasurer: 5-Year Ledger, FIFO Arrears, Jan–Dec Grid &amp; Audit Pack</a></li>
-      <li><a href="#o8">Meetings, St. Bernadette School Venue &amp; QR Attendance</a></li>
-      <li><a href="#o9">Executive Audit Packs, Sanitized Audit Journals &amp; Backups</a></li>
+      <li><a href="#o1">Role Hierarchy, Archival Policy &amp; Privacy</a></li>
+      <li><a href="#o2">Onboarding Waiting Room, Members, Dossiers &amp; Batch ID Cards</a></li>
+      <li><a href="#o3">Lifecycle Management, Memorial Roll, Transfers &amp; Bulk Import</a></li>
+      <li><a href="#o4">Governance, Officers, Presidents, Cohorts &amp; Exemplification Readiness</a></li>
+      <li><a href="#o5">Broadcasts, Resolved Message Previews, SMS Queue &amp; Settings</a></li>
+      <li><a href="#o6">Financial Health, Rates, Annual Billing &amp; Carryover Law</a></li>
+      <li><a href="#o7">Financial Payments, MoMo Verification, Breakdown &amp; Delinquency</a></li>
+      <li><a href="#o8">Welfare Scheme Hub, Contributions, Disbursements, Arrears, Jan–Dec Grid &amp; Audit Pack</a></li>
+      <li><a href="#o9">Meetings, St. Bernadette School Geofencing, QR Scanner &amp; Attendance Reports</a></li>
+      <li><a href="#o10">Executive Reports, Soft-Copy Audit Packs, Sanitized Audit Journals &amp; Backups</a></li>
     </ol>
 
     <hr class="divider"/>
 
-    <h2 id="o1" class="section-title">1. Role Hierarchy, Data Integrity &amp; Non-Deletion Policy</h2>
+    <h2 id="o1" class="section-title">1. Role Hierarchy, Archival Policy &amp; Privacy</h2>
     <div class="table-container">
       <table>
-        <thead><tr><th>Role</th><th>Scope &amp; Operational Access</th><th>Restricted Surfaces</th></tr></thead>
+        <thead><tr><th>Role</th><th>Scope &amp; Permissions</th><th>Restricted Surfaces</th></tr></thead>
         <tbody>
-          <tr><td><code>member</code></td><td>Personal <code>/me</code> portal, ID card, dues/welfare ledgers, MoMo upload, check-in.</td><td>No access to <code>/registrar</code> or other brothers' records.</td></tr>
-          <tr><td><code>registrar</code></td><td>Member approvals, dossiers, cohorts, milestones, meetings, attendance, broadcasts, reports.</td><td>Cannot configure dues rates or post dues/welfare payments.</td></tr>
-          <tr><td><code>financial_registrar</code></td><td>Assessment rates, annual billing, dues posting, MoMo approval, breakdown, delinquency, audit pack.</td><td>Cannot alter ritual exemplifications or welfare payouts.</td></tr>
-          <tr><td><code>welfare_treasurer</code></td><td>Welfare contributions, Jan–Dec grid, payouts &amp; expenses, Pre-2022 balances, FIFO arrears, welfare audit pack.</td><td>Scoped to Welfare Scheme operations.</td></tr>
-          <tr><td><code>super_admin</code></td><td>Full operational access across all Registry, Financials, Welfare, Governance, Communications &amp; Vault tools.</td><td>Reserved for Worthy President &amp; system administrators.</td></tr>
+          <tr><td><code>member</code></td><td>Personal <code>/me</code> portal, ID card, certificate, dues/welfare ledgers, MoMo upload, attendance.</td><td>No access to <code>/registrar</code> or other brothers' records.</td></tr>
+          <tr><td><code>registrar</code></td><td>Waiting room approvals, member dossiers, lifecycle statuses, cohorts, governance/milestones, meetings, attendance, broadcasts, reports.</td><td>Cannot configure billing rates or post dues/welfare payments.</td></tr>
+          <tr><td><code>financial_registrar</code></td><td>Assessment rates, annual billing, payment posting, MoMo approval, financial breakdown, delinquency, financial audit pack.</td><td>Cannot alter ritual exemplifications or welfare payouts.</td></tr>
+          <tr><td><code>welfare_treasurer</code></td><td>Welfare contributions, Jan–Dec grid, disbursements &amp; operational expenses, Pre-2022 balances, FIFO arrears, welfare audit pack.</td><td>Scoped to Welfare Scheme operations.</td></tr>
+          <tr><td><code>super_admin</code></td><td>Full operational access across Registry, Financials, Welfare, Governance, Communications, Audit Trails &amp; Vault.</td><td>Reserved for Worthy President &amp; system administrators.</td></tr>
         </tbody>
       </table>
     </div>
     <div class="callout callout-danger">
-      <strong>Constitutional Archival Rule:</strong> NEVER delete <code>Deceased</code>, <code>Dismissed</code>, or <code>Transfer-Out</code> members. Keep deceased records archived for the Memorial Roll and Service Bio, and exclude <code>Deceased</code>, <code>Dismissed</code>, <code>Transfer-Out</code>, and <code>System</code> accounts from billing, delinquency, welfare arrears, and communications.
+      <strong>Non-Deletion &amp; Exclusion Policy:</strong> NEVER delete <code>Deceased</code>, <code>Dismissed</code>, or <code>Transfer-Out</code> members. Keep deceased records permanently archived for the Memorial Roll and exclude <code>Deceased</code>, <code>Dismissed</code>, <code>Transfer-Out</code>, and <code>System</code> accounts from billing, delinquency, welfare arrears, and broadcasts.
     </div>
 
-    <h2 id="o2" class="section-title">2. Registrar: Membership Administration &amp; Dossiers</h2>
+    <h2 id="o2" class="section-title">2. Onboarding Waiting Room, Members, Dossiers &amp; Batch ID Cards</h2>
     <ul>
-      <li><strong>Members &amp; Registration (<code>/registrar/members</code>, <code>/registrar/members/new</code>)</strong>: Approve new accounts by linking to existing roll records or creating new initiates; generate batch ID cards (<code>/registrar/members/id-cards</code>).</li>
-      <li><strong>Dossier Management (<code>/registrar/members/[id]/dossier</code>)</strong>: Maintain Bio, Exemplifications, Uniform &amp; Military Ranks, Positions, Family, Emergency Contacts, Good Standing Certificates, and Annual Statements.</li>
-      <li><strong>Historical Roll &amp; Transfers (<code>/registrar/historical-members</code>, <code>/registrar/transfers</code>, <code>/registrar/import</code>)</strong>: Manage Memorial Roll archives, outbound transfers, and bulk imports.</li>
+      <li><strong>Registrar Overview (<code>/registrar</code>) &amp; Waiting Room</strong>: Review pending registrations with <strong>Approve &amp; Link</strong> (Registry Match), <strong>Approve as New</strong>, <strong>Link Manually</strong>, or <strong>Reject</strong>. Watch the red <strong>3-Month Warning Alert</strong> for accounts suspended 90+ days.</li>
+      <li><strong>Member Roll &amp; Batch Credentials (<code>/registrar/members</code>, <code>/new</code>, <code>/id-cards</code>)</strong>: Enroll brothers, manage statuses, and print batch Digital ID Cards with QR codes.</li>
+      <li><strong>Individual Member Suite (<code>/registrar/members/[id]/*</code>)</strong>: Unified <code>dossier</code>, printable <code>bio</code>, <code>edit</code> (lifecycle controls), <code>education</code>, <code>exemplification</code>, <code>military</code>, <code>positions</code>, <code>family</code>, <code>emergency</code>, <code>id-card</code>, <code>certificate</code>, <code>good-standing</code>, and <code>statement</code>.</li>
     </ul>
 
-    <h2 id="o3" class="section-title">3. Governance, Jubilees &amp; Exemplification Readiness</h2>
+    <h2 id="o3" class="section-title">3. Lifecycle Management, Memorial Roll, Transfers &amp; Bulk Import</h2>
     <ul>
-      <li><strong>Governance &amp; Leadership (<code>/registrar/governance</code>, <code>/registrar/officers</code>, <code>/registrar/presidents</code>, <code>/registrar/initiation-cohorts</code>)</strong>: Track Commandery Officers, Board of Trustees, Roll of Worthy Presidents, and Initiation Cohorts.</li>
-      <li><strong>Jubilees &amp; Exemplifications (<code>/registrar/governance/milestones</code>)</strong>:
-        <ul>
-          <li><strong>Same-Date Exemplification Cohorts</strong>: Groups brothers exemplified into the same degree on the same date to assist record verification.</li>
-          <li><strong>Eligibility Rules (Active Living Brothers)</strong>: <em>2nd &amp; 3rd Degrees</em> (&ge; 1 yr from initiation); <em>4th Degree Chevalier</em> (&ge; 3 yrs from <strong>Date of 1st Uniform Use</strong>, including Noble brothers who later acquire &amp; use uniform); <em>Noble Degree / 5th</em> (&ge; 10 yrs from 1st Uniform Use OR &ge; 15 yrs service — 4th Degree is not required).</li>
-          <li>Prompt eligible brothers directly or notify the <strong>Board of Trustees (BOT)</strong>.</li>
-        </ul>
-      </li>
+      <li><strong>Lifecycle Transitions</strong>: Setting <code>Suspended</code>, <code>Dismissed</code>, or <code>Active</code> (Reinstated) stamps historical status dates automatically.</li>
+      <li><strong>Memorial Roll, Transfers &amp; Import (<code>/registrar/historical-members</code>, <code>/transfers</code>, <code>/import</code>)</strong>: Archive deceased/historical brothers, record outbound transfers, and validate bulk CSV imports.</li>
     </ul>
 
-    <h2 id="o4" class="section-title">4. Broadcasts, True Message Previews &amp; SMS Queue</h2>
+    <h2 id="o4" class="section-title">4. Governance, Officers, Presidents, Cohorts &amp; Exemplification Readiness</h2>
     <ul>
-      <li><strong>Broadcasts Composer (<code>/registrar/communications/send</code>, <code>/history</code>)</strong>: Compose SMS and Email broadcasts using dynamic variables. Always check the <strong>True Resolved Message Preview</strong>, which resolves actual recipient names, balances, and meeting details (e.g. <em>St. Bernadette School</em>) so raw <code>[Placeholder]</code> tokens are never sent.</li>
-      <li><strong>SMS Dispatch Queue (<code>/registrar/communications/queue</code>)</strong> &amp; <strong>Notification Settings (<code>/registrar/settings/notifications</code>)</strong>: Monitor queued batches, trigger delivery runs, and configure venue defaults.</li>
+      <li><strong>Governance, Officers, Presidents &amp; Cohorts (<code>/registrar/governance</code>, <code>/officers</code>, <code>/presidents</code>, <code>/initiation-cohorts</code>)</strong>: Maintain BOT members, Degree Temples, Standing Committees, executive terms, Past Worthy Presidents, and initiation cohorts.</li>
+      <li><strong>Jubilees &amp; Exemplifications (<code>/registrar/governance/milestones</code>)</strong>: Tracks major anniversaries, groups brothers by <strong>Same-Date Exemplification</strong>, and calculates readiness: <em>2nd &amp; 3rd Degrees</em> (&ge; 1 yr from initiation); <em>4th Degree Chevalier</em> (&ge; 3 yrs from <strong>Date of 1st Uniform Use</strong>, including Noble brothers who later acquire uniform); <em>Noble Degree / 5th</em> (&ge; 10 yrs from 1st Uniform Use OR &ge; 15 yrs service — 4th Degree not required). Prompt brothers or notify the BOT directly.</li>
     </ul>
 
-    <h2 id="o5" class="section-title">5. Financial Registrar: Rates, Annual Billing &amp; Carryover Law</h2>
+    <h2 id="o5" class="section-title">5. Broadcasts, Resolved Message Previews, SMS Queue &amp; Settings</h2>
     <ul>
-      <li><strong>Rates &amp; Dues Engine (<code>/registrar/financials/rates</code>, <code>/rates/history</code>)</strong>: Set annual tier rates (e.g., 2026 Regular <code>GH₵ 1,050</code>, Social <code>GH₵ 700</code>, Student <code>GH₵ 350</code>, Initiate <code>GH₵ 525</code>). Age discounts apply automatically: <code>70–74</code> (25% off), <code>75–79</code> (50% off), <code>80+</code> (100% exempt).</li>
-      <li><strong>Carryover Law</strong>: <code>Starting Balance(Y+1) = Starting Balance(Y) + Annual Assessment(Y) - Total Payments(Y)</code>. Annual billing excludes <code>Deceased</code>, <code>Dismissed</code>, and <code>Transfer-Out</code> members automatically.</li>
+      <li><strong>Broadcasts Composer (<code>/registrar/communications</code>, <code>/send</code>, <code>/history</code>)</strong>: Filter recipients, draft SMS/Email campaigns, and inspect the <strong>True Resolved Message Preview</strong> showing actual member names, balances, and venue info (<em>St. Bernadette School</em>) before sending.</li>
+      <li><strong>SMS Dispatch Queue (<code>/registrar/communications/queue</code>)</strong> &amp; <strong>Notification Settings (<code>/registrar/settings/notifications</code>)</strong>: Monitor batches, trigger processing, retry failures, and configure default venue/notification preferences.</li>
     </ul>
 
-    <h2 id="o6" class="section-title">6. Financial Registrar: Payments, Breakdown &amp; Delinquency</h2>
+    <h2 id="o6" class="section-title">6. Financial Health, Rates, Annual Billing &amp; Carryover Law</h2>
     <ul>
-      <li><strong>Payments &amp; MoMo Verification (<code>/registrar/financials/payments</code>, <code>/verify</code>)</strong>: Record cash/bank/MoMo dues or verify uploaded member receipts.</li>
-      <li><strong>Overview &amp; Breakdown (<code>/registrar/financials/members</code>, <code>/breakdown</code>)</strong>: Switch between Table and Infographic views; monthly collections separate Annual Dues from <strong>Voluntary Relief Appeals</strong> (e.g. Flood Victims, Dansoman Market Fire).</li>
-      <li><strong>Delinquency &amp; Reports (<code>/registrar/financials/delinquency</code>, <code>/registrar/reports</code>, <code>/dues-statements</code>, <code>/good-standing</code>)</strong>: Aging brackets and batch printable member statements.</li>
+      <li><strong>Financial Hub &amp; Health Dashboards (<code>/registrar/financials</code>, <code>/dashboards</code>)</strong>: Monitor Commandery financial collections, arrears, and relief levies.</li>
+      <li><strong>Rates &amp; Billing (<code>/registrar/financials/rates</code>, <code>/rates/history</code>)</strong>: Configure Regular (<code>GH₵ 1,050</code> in 2026), Social, Student, and Initiate tiers with automatic age concessions (70–74: 25% off, 75–79: 50% off, 80+: exempt). Carryover law: <code>Starting Balance(Y+1) = Starting Balance(Y) + Annual Assessment(Y) - Total Payments(Y)</code>.</li>
     </ul>
 
-    <h2 id="o7" class="section-title">7. Welfare Treasurer: 5-Year Ledger, FIFO Arrears, Jan–Dec Grid &amp; Audit Pack</h2>
-    <p>See <code>docs/WELFARE_DATABASE_ARCHITECTURE.md</code> for the audited 2022–2026 Welfare baseline.</p>
+    <h2 id="o7" class="section-title">7. Financial Payments, MoMo Verification, Breakdown &amp; Delinquency</h2>
     <ul>
-      <li><strong>Welfare Hub (<code>/registrar/welfare</code>)</strong>: Cards deep-link to exact filtered ledgers (e.g. <em>View 2026 Payouts</em> opens <code>/disbursements?tab=benefits&amp;year=2026</code>; <em>View 2026 Dues Ledger</em> opens <code>/contributions?year=2026</code>).</li>
-      <li><strong>Contributions &amp; Reclassification (<code>/registrar/welfare/contributions</code>)</strong>: Paginated ledger across 2022–2026 with year filters, CSV export, and Assessment Dues reclassification.</li>
-      <li><strong>Disbursements &amp; Operational Expenses (<code>/registrar/welfare/disbursements</code>, <code>/categories</code>)</strong>: Separates Member Benefits from Operational Expenses (tagged to <em>Commandery Welfare Operational Account</em>).</li>
-      <li><strong>3-Tier FIFO Arrears &amp; Pre-2022 Balances (<code>/registrar/welfare/arrears</code>)</strong>: Settles Pre-2022 &rarr; 2022–Prior Year &rarr; Current Year strictly oldest-first, with plain calculator columns, clickable FIFO statement modals, Pre-2022 opening balance editors, and automatic 80+ exemptions.</li>
-      <li><strong>Jan–Dec Monthly Grid &amp; Cashflow (<code>/registrar/welfare/breakdown</code>)</strong>: Notebook-aligned <code>Jan–Apr | May–Dec</code> spreadsheet matrix per year, monthly totals, and expandable inflow/outflow drilldown.</li>
+      <li><strong>Payments &amp; MoMo Queue (<code>/registrar/financials/payments</code>, <code>/verify</code>)</strong>: Post receipts rapidly with <strong>Save &amp; Add Another</strong> and tier pre-fill, or approve/decline member MoMo uploads.</li>
+      <li><strong>Overview, Breakdown &amp; Delinquency (<code>/members</code>, <code>/breakdown</code>, <code>/delinquency</code>)</strong>: Table &amp; Infographic views, paginated multi-year cashflow separating Voluntary Relief Appeals from regular dues, and aging brackets (30–90, 90–180, 180–365, 365+ days).</li>
+    </ul>
+
+    <h2 id="o8" class="section-title">8. Welfare Scheme Hub, Contributions, Disbursements, Arrears, Jan–Dec Grid &amp; Audit Pack</h2>
+    <ul>
+      <li><strong>Welfare Hub (<code>/registrar/welfare</code>)</strong>: Metric cards open exact URL-filtered views (e.g., <code>/disbursements?tab=benefits&amp;year=2026</code>, <code>/contributions?year=2026</code>, <code>/disbursements?tab=expenses</code>).</li>
+      <li><strong>Contributions &amp; Reclassification (<code>/contributions</code>)</strong>: Paginated 2022–2026 ledger with <strong>Save &amp; Add Another</strong>, year filtering, CSV export, and reclassification to Assessment Dues.</li>
+      <li><strong>Disbursements &amp; Benefit Categories (<code>/disbursements</code>, <code>/categories</code>)</strong>: Separates Constitutional Benefits from Operational Expenses (tagged to <em>Commandery Welfare Operational Account</em>).</li>
+      <li><strong>3-Tier FIFO Arrears &amp; Pre-2022 Opening Balances (<code>/arrears</code>)</strong>: Settles Pre-2022 &rarr; 2022–Prior &rarr; Current oldest-first, with plain calculator columns, clickable member FIFO modals, bulk/individual Pre-2022 opening balance editors, and 80+ exemptions.</li>
+      <li><strong>Jan–Dec Monthly Grid, Subscribers &amp; Rates (<code>/breakdown</code>, <code>/subscribers</code>, <code>/rates</code>)</strong>: Notebook-aligned <code>Jan–Apr | May–Dec</code> spreadsheet matrix, monthly cashflow drilldown, and Active/Inactive/Exempt rosters.</li>
     </ul>
     <div class="callout callout-info">
-      <strong>Physical Ledger Import SOP:</strong> When reconciling physical notebook spreads, always count rows independently from Row #1 down the right-hand page (<code>MAY–DEC</code>) to prevent center-spine vertical row-shift errors.
+      <strong>Physical Ledger Spine-Shift SOP:</strong> When checking double-page spreads, always count rows independently from Row #1 down the right-hand page (<code>MAY–DEC</code>) to prevent center-binding vertical alignment errors.
     </div>
 
-    <h2 id="o8" class="section-title">8. Meetings, St. Bernadette School Venue &amp; QR Attendance</h2>
+    <h2 id="o9" class="section-title">9. Meetings, St. Bernadette School Geofencing, QR Scanner &amp; Attendance Reports</h2>
     <ul>
-      <li><strong>Meetings (<code>/registrar/meetings</code>)</strong>: Schedule meetings (default venue <strong>St. Bernadette School</strong>, geofence radius <code>100m–150m</code>).</li>
-      <li><strong>Live Scanner &amp; Reports (<code>/registrar/meetings/[meetingId]/scan</code>, <code>/metrics</code>, <code>/registrar/attendance/reports</code>)</strong>: Monitor GPS check-ins, scan member Digital ID QR codes, handle manual check-ins, and approve/decline excuses.</li>
+      <li><strong>Schedule Meetings (<code>/registrar/meetings</code>)</strong>: Default venue <strong>St. Bernadette School</strong>; set coordinates via <strong>Pin Current Location</strong> (<code>100m–150m</code> radius). Test/Demo meetings can be deleted; official meetings with check-ins/excuses are audit-protected.</li>
+      <li><strong>Live QR Scanner &amp; Roster (<code>/registrar/meetings/[meetingId]/scan</code>)</strong>: 250px camera reticle with 2s auto-resume, camera permission recovery, live GPS feed, manual check-in, excuse Approve/Decline, and sortable exports (<code>Attended &rarr; Excused &rarr; Absent</code>, A–Z, or Time).</li>
+      <li><strong>Attendance Analytics (<code>/registrar/meetings/metrics</code>, <code>/registrar/attendance/reports</code>)</strong>: Multi-session turnout metrics and point-in-time attendance exports.</li>
     </ul>
 
-    <h2 id="o9" class="section-title">9. Executive Audit Packs, Sanitized Audit Journals &amp; Backups</h2>
+    <h2 id="o10" class="section-title">10. Executive Reports, Soft-Copy Audit Packs, Sanitized Audit Journals &amp; Backups</h2>
     <ul>
-      <li><strong>Executive Audit Packs (<code>/registrar/financials/audit-pack</code>, <code>/registrar/welfare/audit-pack</code>)</strong>: Printable soft-copy reconciliation packs carrying the official electronic notice (<strong>Valid without physical signature</strong>).</li>
-      <li><strong>Sanitized Audit Trails (<code>/registrar/financials/audit</code>, <code>/registrar/welfare/audit</code>)</strong>: Display <strong>Officer Full Name</strong> (<code>Executed By</code>) and human-readable accounting journal summaries/diffs. Internal database UUIDs, schema column keys, and raw JSON payloads are stripped server-side and never exposed in UI, printouts, or CSVs.</li>
-      <li><strong>Database Vault (<code>/registrar/backup</code>)</strong>: Export verified system snapshots and manage backups.</li>
+      <li><strong>Executive Reports (<code>/registrar/reports</code>, <code>/dues-statements</code>, <code>/good-standing</code>)</strong>: Generate Roster Sheets, Service Bios, batch statements, and Good Standing rosters.</li>
+      <li><strong>Executive Audit Packs (<code>/registrar/financials/audit-pack</code>, <code>/registrar/welfare/audit-pack</code>)</strong>: Soft-copy reconciliation packs carrying the electronic notice <strong>Valid without physical signature</strong>.</li>
+      <li><strong>Sanitized Audit Trails (<code>/registrar/financials/audit</code>, <code>/registrar/welfare/audit</code>)</strong>: Display <strong>Officer Full Name</strong> and human-readable journal summaries/diffs; all database UUIDs and internal column names are stripped server-side.</li>
+      <li><strong>Database Vault (<code>/registrar/backup</code>)</strong>: View live record counts across 29 tables and download full JSON/Gzip backups.</li>
     </ul>
 
     <div class="validity-footer">

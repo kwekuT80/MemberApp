@@ -9,30 +9,30 @@
   <style>
     @page { size: A4; margin: 18mm 16mm 20mm 16mm; @bottom-right { content: counter(page); font-family: 'Inter', sans-serif; font-size: 9pt; color: #64748b; } }
     * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 10.5pt; line-height: 1.6; color: #1e293b; background: #ffffff; margin: 0; padding: 0; }
-    .cover-header { background: linear-gradient(135deg, #0A1628 0%, #162440 60%, #1C3058 100%); color: #ffffff; padding: 36px 32px; border-radius: 12px; margin-bottom: 28px; border-bottom: 4px solid #C9A84C; box-shadow: 0 4px 14px rgba(10, 22, 40, 0.15); }
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 10.3pt; line-height: 1.58; color: #1e293b; background: #ffffff; margin: 0; padding: 0; }
+    .cover-header { background: linear-gradient(135deg, #0A1628 0%, #162440 60%, #1C3058 100%); color: #ffffff; padding: 34px 32px; border-radius: 12px; margin-bottom: 24px; border-bottom: 4px solid #C9A84C; box-shadow: 0 4px 14px rgba(10, 22, 40, 0.15); }
     .cover-eyebrow { font-size: 9pt; font-weight: 800; letter-spacing: 2px; color: #C9A84C; text-transform: uppercase; margin-bottom: 8px; }
-    .doc-title { font-family: 'Cinzel', serif; font-size: 22pt; font-weight: 800; color: #ffffff; margin: 0 0 8px 0; line-height: 1.25; }
+    .doc-title { font-family: 'Cinzel', serif; font-size: 21pt; font-weight: 800; color: #ffffff; margin: 0 0 8px 0; line-height: 1.25; }
     .doc-subtitle { font-size: 10.5pt; color: #cbd5e1; margin: 0; font-weight: 400; }
-    h2.section-title { font-family: 'Cinzel', serif; font-size: 13.5pt; font-weight: 700; color: #0A1628; border-bottom: 2px solid #C9A84C; padding-bottom: 6px; margin-top: 26px; margin-bottom: 12px; page-break-after: avoid; }
-    h3.subsection-title { font-size: 11pt; font-weight: 700; color: #162440; margin-top: 16px; margin-bottom: 6px; page-break-after: avoid; }
-    p { margin: 0 0 10px 0; color: #334155; }
-    ul, ol { margin: 0 0 12px 0; padding-left: 22px; }
-    li { margin-bottom: 5px; color: #334155; }
+    h2.section-title { font-family: 'Cinzel', serif; font-size: 13pt; font-weight: 700; color: #0A1628; border-bottom: 2px solid #C9A84C; padding-bottom: 5px; margin-top: 24px; margin-bottom: 10px; page-break-after: avoid; }
+    h3.subsection-title { font-size: 10.8pt; font-weight: 700; color: #162440; margin-top: 14px; margin-bottom: 6px; page-break-after: avoid; }
+    p { margin: 0 0 9px 0; color: #334155; }
+    ul, ol { margin: 0 0 10px 0; padding-left: 22px; }
+    li { margin-bottom: 4px; color: #334155; }
     a { color: #1d4ed8; text-decoration: none; font-weight: 600; }
-    code { font-family: 'JetBrains Mono', monospace; font-size: 9pt; background: #f1f5f9; color: #0f172a; padding: 2px 5px; border-radius: 4px; border: 1px solid #e2e8f0; }
-    .callout { padding: 12px 16px; border-radius: 8px; margin: 14px 0; font-size: 9.8pt; line-height: 1.5; page-break-inside: avoid; }
+    code { font-family: 'JetBrains Mono', monospace; font-size: 8.8pt; background: #f1f5f9; color: #0f172a; padding: 2px 5px; border-radius: 4px; border: 1px solid #e2e8f0; }
+    .callout { padding: 11px 15px; border-radius: 8px; margin: 12px 0; font-size: 9.6pt; line-height: 1.5; page-break-inside: avoid; }
     .callout-info { background: #FDF9EE; border-left: 4px solid #C9A84C; color: #785A18; }
     .callout-green { background: #ECFDF5; border-left: 4px solid #059669; color: #065F46; }
-    .table-container { margin: 14px 0 18px 0; }
-    table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
-    th { background: #0A1628; color: #ffffff; text-align: left; padding: 8px 11px; font-weight: 700; border: 1px solid #0A1628; }
-    td { padding: 7px 11px; border: 1px solid #cbd5e1; color: #334155; }
+    .table-container { margin: 12px 0 16px 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 9.2pt; }
+    th { background: #0A1628; color: #ffffff; text-align: left; padding: 8px 10px; font-weight: 700; border: 1px solid #0A1628; }
+    td { padding: 7px 10px; border: 1px solid #cbd5e1; color: #334155; }
     tr:nth-child(even) { background: #f8fafc; }
-    hr.divider { border: 0; height: 1px; background: #e2e8f0; margin: 22px 0; }
-    .validity-footer { margin-top: 28px; padding: 14px 18px; border-radius: 8px; background: #F8FAFC; border: 1px solid #CBD5E1; text-align: center; font-size: 9pt; color: #475569; page-break-inside: avoid; }
+    hr.divider { border: 0; height: 1px; background: #e2e8f0; margin: 20px 0; }
+    .validity-footer { margin-top: 26px; padding: 14px 18px; border-radius: 8px; background: #F8FAFC; border: 1px solid #CBD5E1; text-align: center; font-size: 9pt; color: #475569; page-break-inside: avoid; }
     @media print {
-      body { font-size: 10pt; }
+      body { font-size: 9.8pt; }
       .cover-header { border-radius: 0; margin: -18mm -16mm 14mm -16mm; padding: 22mm 18mm 14mm 18mm; }
       table, tr, td, th { break-inside: avoid; }
     }
@@ -47,118 +47,109 @@
     <div class="cover-header">
       <div class="cover-eyebrow">Knights of St. John International • St. Margaret-Mary Commandery #500</div>
       <div class="doc-title">Member User Manual</div>
-      <div class="doc-subtitle">Official Portal &amp; Mobile Guide • Updated Edition (December 2026) • Accra, Ghana</div>
+      <div class="doc-subtitle">Complete Web Portal &amp; Mobile Guide • Updated December 2026 • Accra, Ghana</div>
     </div>
 
-    <p>Welcome to the official <strong>Knights of St. John International (KSJI) Commandery #500 Member Portal &amp; Mobile Application</strong> (<code>https://app.ksji500.org</code>). This manual walks brothers through viewing personal records, annual dues and 3-tier FIFO welfare ledgers, exemplification and uniform milestones, soft-copy credentials, MoMo receipt uploads, and meeting check-ins.</p>
+    <p>Welcome to the official <strong>Knights of St. John International (KSJI) Commandery #500 Member Portal &amp; Mobile Application</strong> (<code>https://app.ksji500.org</code>). This manual covers every feature and screen available to members.</p>
 
     <h2 class="section-title">Table of Contents</h2>
     <ol>
-      <li><a href="#s1">Accessing Your Account</a></li>
+      <li><a href="#s1">Accessing Your Account, Registration &amp; Privacy</a></li>
       <li><a href="#s2">The Member Dashboard (<code>/me</code>)</a></li>
       <li><a href="#s3">Digital Membership ID Card &amp; Good Standing Certificate</a></li>
-      <li><a href="#s4">Service Dossier, Exemplifications &amp; 1st Uniform Use</a></li>
-      <li><a href="#s5">Commandery Governance, Officers &amp; Initiation Cohort</a></li>
+      <li><a href="#s4">Personal Bio &amp; Service Dossier</a></li>
+      <li><a href="#s5">Commandery Life, Cohorts &amp; Governance</a></li>
       <li><a href="#s6">Financial Ledger, Annual Dues &amp; Statements</a></li>
       <li><a href="#s7">Submitting MoMo &amp; Bank Payment Receipts</a></li>
-      <li><a href="#s8">Welfare Scheme &amp; 3-Tier FIFO Breakdown</a></li>
+      <li><a href="#s8">Welfare Scheme &amp; 3-Tier FIFO Calculator</a></li>
       <li><a href="#s9">Personal Standing Report</a></li>
-      <li><a href="#s10">Meeting Attendance, St. Bernadette School Venue &amp; Check-In</a></li>
+      <li><a href="#s10">Meetings, St. Bernadette School Geofence, QR Check-In &amp; Excuses</a></li>
     </ol>
 
     <hr class="divider"/>
 
-    <h2 id="s1" class="section-title">1. Accessing Your Account</h2>
-    <h3 class="subsection-title">Web Portal</h3>
+    <h2 id="s1" class="section-title">1. Accessing Your Account, Registration &amp; Privacy</h2>
     <ul>
-      <li>Open <code>https://app.ksji500.org</code> and sign in with your registered email and password.</li>
-      <li>New users can register and select <strong>Commandery #500</strong>; the Registrar verifies and links your login to your existing master roll record.</li>
-    </ul>
-    <h3 class="subsection-title">Mobile App (Android) &amp; Data Privacy</h3>
-    <ul>
-      <li>Sign in on the <strong>KSJI Member App</strong> with the same credentials. Use <strong>Forgot Password</strong> (<code>/forgot-password</code>) anytime to reset your password by email.</li>
-      <li>Review Commandery #500 data protection disclosures (Ghana Data Protection Act 843) at <code>/privacy</code>.</li>
+      <li><strong>Sign In (<code>/login</code>)</strong>: Open <code>https://app.ksji500.org</code> (or the Android Member App) and sign in with your email and password. Use <strong>Forgot Password</strong> (<code>/forgot-password</code>) anytime for a reset link.</li>
+      <li><strong>New Portal Registration (<code>/login</code> &rarr; Register Portal)</strong>: Toggle to <strong>Register Portal</strong>, enter your name and phone, select <strong>St. Margaret-Mary Commandery No. 500</strong>, look for the gold star <strong>Registry Match Found</strong> indicator linking to your roll history, and submit. Accounts enter the <code>pending</code> Waiting Room until linked and approved by the Registrar.</li>
+      <li><strong>Privacy Policy (<code>/privacy</code>)</strong>: Review Commandery #500's Ghana Data Protection Act (Act 843) disclosures.</li>
     </ul>
 
     <h2 id="s2" class="section-title">2. The Member Dashboard (<code>/me</code>)</h2>
     <ul>
-      <li><strong>Fraternal Honorific &amp; Identity</strong>: Displays your proper title (<em>Noble Brother / N/B</em> or <em>Brother / Bro.</em>), initiation date, and active rank.</li>
-      <li><strong>Real-Time Standing Indicator</strong>: Reflects live compliance across both Annual Assessment Dues and Welfare Contributions.</li>
-      <li><strong>Birthdays &amp; Quick Navigation</strong>: Highlights fellow brothers celebrating birthdays and provides direct shortcuts to your ID Card, Financial Ledger, Welfare Ledger, MoMo Upload, and Personal Report.</li>
+      <li>Displays your proper fraternal honorific (<em>Noble Brother / N/B</em> or <em>Brother / Bro.</em>), initiation date, and active rank.</li>
+      <li>Shows your real-time <strong>Good Standing Indicator</strong> across both Annual Assessment Dues and Welfare Contributions.</li>
+      <li>Highlights brothers celebrating birthdays in the current month and gives direct shortcuts to every member feature.</li>
     </ul>
 
     <h2 id="s3" class="section-title">3. Digital ID Card &amp; Good Standing Certificate</h2>
     <ul>
-      <li><strong>Digital Membership ID Card (<code>/me/id-card</code>)</strong>: Displays your official portrait photo, rank, Commandery #500 crest, and verifiable <strong>QR Code</strong> for instant meeting check-in. Click <strong>Download / Print ID Card</strong> for an offline PDF.</li>
-      <li><strong>Good Standing Certificate (<code>/me/certificate</code>)</strong>: Generates an official soft-copy Certificate of Good Standing with QR verification.</li>
+      <li><strong>Digital Membership ID Card (<code>/me/id-card</code>)</strong>: Shows your official portrait, rank, Commandery #500 crest, and verifiable <strong>QR Code</strong>. Click <strong>Download / Print ID Card</strong> for an offline PDF.</li>
+      <li><strong>Good Standing Certificate (<code>/me/certificate</code>)</strong> &amp; <strong>Public QR Verification (<code>/verify/[id]</code>)</strong>: Generates an official Certificate of Good Standing whose QR code verifies live standing at <code>/verify/[id]</code>.</li>
     </ul>
     <div class="callout callout-info">
-      <strong>Electronic Validity Notice:</strong> All Commandery #500 digital certificates, statements, and reports are compiled electronically from verified records and are <strong>valid in soft copy without physical signature</strong>.
+      <strong>Electronic Validity Policy:</strong> All Commandery #500 certificates, statements, and reports are compiled electronically from verified records and are <strong>valid in soft copy without physical signature</strong>.
     </div>
 
-    <h2 id="s4" class="section-title">4. Service Dossier, Exemplifications &amp; 1st Uniform Use</h2>
+    <h2 id="s4" class="section-title">4. Personal Bio &amp; Service Dossier</h2>
     <ul>
-      <li><strong>Main Bio (<code>/me/edit</code>)</strong>: Contact details, residential/postal address, profession, and hometown.</li>
-      <li><strong>Exemplification History (<code>/me/exemplification</code>)</strong>: Tracks your advancement through KSJI exemplifications: <em>1st Degree</em>, <em>2nd &amp; 3rd Degrees</em>, <em>4th Degree (Chevalier)</em>, and <em>Noble Degree (5th / Nobles Temple)</em>.</li>
-      <li><strong>Uniform &amp; Military Ranks (<code>/me/military</code>)</strong>: Keeps your <strong>Date of 1st Uniform Use</strong>, uniform blessing date, and commissioned ranks accurate. Both 4th Degree readiness (<code>&ge; 3 years</code> from 1st uniform use) and Noble readiness (<code>&ge; 10 years</code> from 1st uniform use or <code>&ge; 15 years</code> service) depend on these dates.</li>
-      <li><strong>Positions, Family &amp; Emergency (<code>/me/positions</code>, <code>/me/family</code>, <code>/me/emergency</code>)</strong>: Maintain your office history, spouse/dependents, and emergency contacts.</li>
+      <li><strong>Edit Main Bio (<code>/me/edit</code>)</strong>: Update phone, email, marital status, spouse details, addresses, occupation, and hometown.</li>
+      <li><strong>Education (<code>/me/education</code>)</strong>: Maintain academic qualifications and professional certifications.</li>
+      <li><strong>Exemplifications (<code>/me/exemplification</code>)</strong>: Record dates and locations for <em>1st Degree</em>, <em>2nd &amp; 3rd Degrees</em>, <em>4th Degree (Chevalier)</em>, and <em>Noble Degree (5th / Nobles Temple)</em>.</li>
+      <li><strong>Uniform &amp; Military Ranks (<code>/me/military</code>)</strong>: Keep your <strong>Date of 1st Uniform Use</strong>, uniform blessing date, and commissioned ranks updated (used to calculate 4th Degree and Noble Degree readiness).</li>
+      <li><strong>Positions Held (<code>/me/positions</code>)</strong>, <strong>Family &amp; Dependents (<code>/me/family</code>)</strong>, and <strong>Emergency Contacts (<code>/me/emergency</code>)</strong>.</li>
     </ul>
 
-    <h2 id="s5" class="section-title">5. Commandery Governance, Officers &amp; Initiation Cohort</h2>
+    <h2 id="s5" class="section-title">5. Commandery Life, Cohorts &amp; Governance</h2>
     <ul>
-      <li><strong>Initiation Cohort (<code>/me/cohort</code>)</strong>: View brothers initiated around your date and brothers exemplified into the same degree on the same date.</li>
-      <li><strong>Governance, Officers &amp; Worthy Presidents (<code>/me/governance</code>, <code>/me/officers</code>, <code>/me/presidents</code>)</strong>: Browse current Board of Trustees members, executive officers, and the Roll of Worthy Presidents.</li>
+      <li><strong>Initiation Cohort (<code>/me/cohort</code>)</strong>: Connect with brothers initiated in your cohort and view brothers exemplified on the same date.</li>
+      <li><strong>Governance &amp; Temples (<code>/me/governance</code>)</strong>, <strong>Officers (<code>/me/officers</code>)</strong>, and <strong>Worthy Presidents (<code>/me/presidents</code>)</strong>: Browse current Board of Trustees members, executive officers, and the historical succession roll of Worthy Presidents (1996–Present).</li>
     </ul>
 
     <h2 id="s6" class="section-title">6. Financial Ledger, Annual Dues &amp; Statements</h2>
-    <p>Open <strong>Financials &amp; Dues</strong> (<code>/me/financials</code>) and <strong>Annual Dues Statement</strong> (<code>/me/financials/statement</code>):</p>
     <ul>
-      <li><strong>Arrears Brought Forward</strong>: Ending balance carried over from the prior year (`+` balance owed; `-` advance credit).</li>
-      <li><strong>Annual Assessment</strong>: Constitutional dues for the year (<code>GH₵ 1,050.00</code> standard rate in 2026), automatically adjusted for age concessions (<strong>70–74</strong>: 25% off, <strong>75–79</strong>: 50% off, <strong>80+</strong>: exempt).</li>
-      <li><strong>Voluntary Relief Appeals</strong>: Special appeals (e.g., Flood Relief, Dansoman Market Fire) appear separated from mandatory annual dues.</li>
-      <li><strong>Constitutional Benchmarks</strong>: <strong>1st Half (by Aug 31)</strong> requires prior arrears + 50% of current-year dues; <strong>2nd Half (Sep 1 onward)</strong> requires 100% settlement.</li>
+      <li><strong>Annual Assessment Ledger (<code>/me/financials</code>)</strong>: Displays Arrears Brought Forward (+ owed or - credit), Annual Assessment (<code>GH₵ 1,050.00</code> standard in 2026, with automatic age discounts: 70–74 25% off, 75–79 50% off, 80+ exempt), Total Paid, and Outstanding Balance.</li>
+      <li><strong>Voluntary Relief Appeals</strong>: Special appeals (e.g., Flood Relief, Dansoman Market Fire) are tracked separately from mandatory dues.</li>
+      <li><strong>Settlement Benchmarks</strong>: 1st Half (by Aug 31) requires all prior arrears plus 50% of current-year dues; 2nd Half (from Sep 1) requires 100% settlement.</li>
+      <li><strong>Annual Dues Statement (<code>/me/financials/statement</code>)</strong>: View and print your itemized statement (valid without physical signature).</li>
     </ul>
 
     <h2 id="s7" class="section-title">7. Submitting MoMo &amp; Bank Payment Receipts</h2>
     <ol>
-      <li>Navigate to <strong>Upload Payment Receipt</strong> (<code>/me/payments/upload</code>).</li>
-      <li>Enter <strong>Amount Paid (GH₵)</strong>, <strong>Payment Date</strong>, <strong>Transaction ID / Reference</strong>, and select <em>Annual Assessment Dues</em> or <em>Welfare Contribution</em>.</li>
-      <li>Attach your MoMo SMS screenshot or bank transfer slip and click <strong>Submit Receipt</strong>. Once verified by the Financial Registrar or Welfare Treasurer, your ledger updates automatically.</li>
+      <li>Open <strong>Upload Payment Receipt</strong> (<code>/me/payments/upload</code>).</li>
+      <li>Enter Amount Paid, Payment Date, Transaction ID / Reference, and choose <em>Annual Assessment Dues</em> or <em>Welfare Contribution</em>.</li>
+      <li>Attach a screenshot of your MoMo SMS or bank confirmation and click <strong>Submit Receipt</strong> for Financial Registrar or Welfare Treasurer approval.</li>
     </ol>
 
-    <h2 id="s8" class="section-title">8. Welfare Scheme &amp; 3-Tier FIFO Breakdown</h2>
-    <p>Navigate to <strong>Welfare Scheme</strong> (<code>/me/welfare</code>) to inspect your monthly welfare ledger (<code>GH₵ 25.00/month</code> = <code>GH₵ 300.00/year</code>; <strong>Senior Exempt at age 80+</strong>).</p>
+    <h2 id="s8" class="section-title">8. Welfare Scheme &amp; 3-Tier FIFO Calculator</h2>
+    <p>Navigate to <strong>Welfare Scheme</strong> (<code>/me/welfare</code>) to inspect your monthly welfare ledger (<code>GH₵ 25.00/month</code> = <code>GH₵ 300.00/year</code>; <strong>Senior Exempt at age 80+</strong>) and review benefit categories.</p>
     <div class="callout callout-green">
-      <strong>3-Tier FIFO Allocation:</strong> Welfare payments always settle your oldest unpaid welfare tier first: <strong>(1) Pre-2022 Opening Arrears</strong> &rarr; <strong>(2) 2022–Prior Year Arrears</strong> &rarr; <strong>(3) Current Year Obligation</strong>.
+      <strong>3-Tier FIFO Principle:</strong> Payments always clear oldest welfare obligations first: <strong>(1) Pre-2022 Opening Arrears</strong> &rarr; <strong>(2) 2022–Prior Year Arrears</strong> &rarr; <strong>(3) Current Year Obligation</strong>.
     </div>
     <div class="table-container">
       <table>
-        <thead>
-          <tr><th>Calculator Column</th><th>Meaning</th></tr>
-        </thead>
+        <thead><tr><th>Calculator Column</th><th>Formula / Meaning</th></tr></thead>
         <tbody>
-          <tr><td><strong>Pre-2022 / 2022–(Y-1) Opening</strong></td><td>Unpaid legacy balances entering the current calendar year.</td></tr>
-          <tr><td><strong>Current Year Expected</strong></td><td>Expected contributions for the active year (<code>GH₵ 300.00</code> standard; <code>GH₵ 0.00</code> if 80+ exempt).</td></tr>
-          <tr><td><strong>Total Indebtedness</strong></td><td><code>Pre-2022 Opening + 2022–(Y-1) Opening - Prior Credit + Current Year Expected</code>.</td></tr>
-          <tr><td><strong>Amount Remaining Due</strong></td><td><code>max(0, Total Indebtedness - Current Year Paid)</code>.</td></tr>
+          <tr><td><strong>Total Indebtedness</strong></td><td><code>Pre-2022 Opening + 2022–(Y-1) Opening - Prior Credit + Current Year Expected</code></td></tr>
+          <tr><td><strong>Amount Remaining Due</strong></td><td><code>max(0, Total Indebtedness - Current Year Paid)</code></td></tr>
         </tbody>
       </table>
     </div>
 
     <h2 id="s9" class="section-title">9. Personal Standing Report</h2>
-    <p>Open <strong>Personal Report</strong> (<code>/me/report</code>) to view and print a unified Fraternal, Assessment Dues, and Welfare Standing Report. Soft copies carry official Commandery authentication and are valid without a physical signature.</p>
+    <p>Open <strong>Personal Report</strong> (<code>/me/report</code>) to generate a printable consolidated Fraternal, Assessment Dues, Attendance &amp; Welfare Standing Report (<strong>valid in soft copy without physical signature</strong>).</p>
 
-    <h2 id="s10" class="section-title">10. Meeting Attendance, St. Bernadette School Venue &amp; Check-In</h2>
+    <h2 id="s10" class="section-title">10. Meetings, St. Bernadette School Geofence, QR Check-In &amp; Excuses</h2>
     <p>Commandery #500 regular meetings are held at <strong>St. Bernadette School</strong> unless otherwise announced.</p>
     <ul>
-      <li><strong>GPS Geofenced Check-In (Mobile App)</strong>: Tap <strong>Attendance Check-In</strong> upon arrival at St. Bernadette School to record <strong>Present (GPS)</strong>.</li>
-      <li><strong>QR Code Check-In</strong>: Present your <strong>Digital ID Card</strong> (<code>/me/id-card</code>) at the entrance for instant <strong>Present (QR Scan)</strong> verification.</li>
-      <li><strong>Excuse Requests (<code>/me/meetings</code>, <code>/me/attendance</code>)</strong>: Submit an absence excuse with your reason before or for an upcoming meeting for Registrar review.</li>
+      <li><strong>Meetings Schedule (<code>/me/meetings</code>)</strong>: View scheduled dates, times, dress uniform requirements, and venue details.</li>
+      <li><strong>GPS Check-In &amp; QR Code (<code>/me/attendance</code>)</strong>: Within the venue radius (<code>100m–150m</code>), status turns to <strong>Within Range!</strong> and unlocks <strong>Check In</strong> (<code>Present (GPS)</code>); otherwise show your Digital ID QR code at the door (<code>Present (QR Scan)</code>).</li>
+      <li><strong>Attendance Streaks &amp; Excuses (<code>/me/attendance</code>)</strong>: Track your 6-Month Rolling Record, consecutive attendance streaks, standing alerts, and submit absence excuses for Registrar approval.</li>
     </ul>
 
     <div class="validity-footer">
-      <strong>St. Margaret-Mary Commandery #500 • Official Member Guide</strong><br/>
-      For account assistance, contact the Commandery Registrar, Financial Registrar, or Welfare Treasurer.
+      <strong>St. Margaret-Mary Commandery #500 • Complete Member User Manual</strong><br/>
+      For support, contact the Commandery Registrar, Financial Registrar, or Welfare Treasurer.
     </div>
   </div>
 </body>
