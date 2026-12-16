@@ -27,10 +27,10 @@ Route: /me/certificate
 Spoken Dialog:
 Whenever higher Commandery levels or visiting jurisdictions require proof of standing, open your Certificate of Good Standing. It displays your official status with a live QR verification badge. Please note that all Commandery 500 electronic certificates, dues statements, and personal reports are valid in soft copy without a physical signature.
 
-SCREEN M05: Editing Personal Bio and Education
-Route: /me/edit and /me/education
+SCREEN M05: Editing Personal Bio
+Route: /me/edit
 Spoken Dialog:
-From the Personal Bio screen, you can keep your phone numbers, email, residential and postal addresses, occupation, and hometown up to date. On the Education screen, you can list your academic degrees and professional certifications. Any sensitive identity changes such as name or date of birth corrections go to the Registrar for verification before updating the permanent roll.
+From the Personal Bio screen, you can keep your phone numbers, email, residential and postal addresses, occupation, and hometown up to date. Any sensitive identity changes such as name or date of birth corrections go to the Registrar for verification before updating the permanent roll.
 
 SCREEN M06: Exemplification History and Uniform / Military Ranks
 Route: /me/exemplification and /me/military
@@ -52,10 +52,10 @@ Route: /me/financials and /me/financials/statement
 Spoken Dialog:
 Opening Financials and Dues shows your real time annual assessment account. You will see any arrears brought forward from last year, your current year assessment with automatic age concessions applied for seniors aged seventy and above, total verified payments, and your outstanding balance. Voluntary relief appeals such as flood or fire relief are displayed separately from mandatory dues. Remember our two constitutional benchmarks: clear prior arrears plus fifty percent of current dues by August thirty first, and complete one hundred percent settlement from September first onward. Clicking Annual Dues Statement opens your soft copy printable statement, valid without physical signature.
 
-SCREEN M10: Submitting Mobile Money and Bank Receipts
+SCREEN M10: Submitting Mobile Money
 Route: /me/payments/upload
 Spoken Dialog:
-After paying by Mobile Money or bank transfer, open Upload Payment Receipt. Enter the exact amount paid, the transaction date, your MTN MoMo, Telecel Cash, or bank transaction reference, choose whether the payment is for Annual Assessment Dues or Welfare Contributions, attach a screenshot of your confirmation message, and submit. Once approved by the Financial Registrar or Welfare Treasurer, your ledger updates automatically.
+After paying by Mobile Money, open Upload Payment Receipt. Enter the exact amount paid, the transaction date, your MTN MoMo, Telecel Cash, choose whether the payment is for Annual Assessment Dues or Welfare Contributions, attach a screenshot of your confirmation message, and submit. Once approved by the Financial Registrar or Welfare Treasurer, your ledger updates automatically.
 
 SCREEN M11: Welfare Scheme and Three Tier FIFO Calculator
 Route: /me/welfare

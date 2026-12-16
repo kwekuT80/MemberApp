@@ -253,7 +253,7 @@ export default async function JubileeAndEligibilityWidget() {
         <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <Link
             href="/registrar/governance/milestones?tab=same_date"
-            style={{ fontSize: 11.5, color: '#1e3a8a', fontWeight: 700, textDecoration: 'none' }}
+            className="ksji-pill-link ksji-pill-link--blue"
           >
             🤝 Same-Date Exemplification Groups →
           </Link>

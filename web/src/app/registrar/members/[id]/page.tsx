@@ -29,28 +29,28 @@ export default async function RegistrarMemberDetailPage({ params }: { params: Pr
   return (
     <RegistrarShell title='Member Detail' subtitle='View and manage the selected member across all sections.'>
       <div style={{ display: 'grid', gap: 18 }}>
-        <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', paddingTop: 12 }}>
-          <Link href='/registrar/members' style={{ textDecoration: 'none', color: '#10233f', fontWeight: 700 }}>
-            ← Back to members
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', paddingTop: 12, alignItems: 'center' }}>
+          <Link href='/registrar/members' className='ksji-pill-link'>
+            ← Back to Members
           </Link>
           {member?.id ? (
             <>
-              <Link href={`/registrar/members/${member.id}/edit`} style={{ textDecoration: 'none', color: '#10233f', fontWeight: 700 }}>
-                ✏️ Edit main record
+              <Link href={`/registrar/members/${member.id}/edit`} className='ksji-pill-link'>
+                ✏️ Edit Main Record
               </Link>
-              <Link href={`/registrar/members/${member.id}/id-card`} style={{ textDecoration: 'none', color: '#10233f', fontWeight: 700 }}>
+              <Link href={`/registrar/members/${member.id}/id-card`} className='ksji-pill-link ksji-pill-link--navy'>
                 🪪 ID Card
               </Link>
-              <Link href={`/registrar/members/${member.id}/certificate`} style={{ textDecoration: 'none', color: '#16a34a', fontWeight: 700 }}>
+              <Link href={`/registrar/members/${member.id}/certificate`} className='ksji-pill-link ksji-pill-link--green'>
                 📜 Certificate
               </Link>
-              <Link href={`/registrar/members/${member.id}/statement`} style={{ textDecoration: 'none', color: '#0284c7', fontWeight: 700 }}>
+              <Link href={`/registrar/members/${member.id}/statement`} className='ksji-pill-link ksji-pill-link--sky'>
                 📄 Dues Statement
               </Link>
-              <Link href={`/registrar/members/${member.id}/bio`} style={{ textDecoration: 'none', color: '#d4af37', fontWeight: 700 }}>
+              <Link href={`/registrar/members/${member.id}/bio`} className='ksji-pill-link ksji-pill-link--gold'>
                 📜 Service Bio
               </Link>
-              <Link href={`/registrar/members/${member.id}/dossier`} style={{ textDecoration: 'none', color: '#10233f', fontWeight: 700 }}>
+              <Link href={`/registrar/members/${member.id}/dossier`} className='ksji-pill-link ksji-pill-link--blue'>
                 📊 Master Record / Dossier
               </Link>
             </>

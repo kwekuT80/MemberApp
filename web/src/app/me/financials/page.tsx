@@ -201,7 +201,7 @@ export default function FinancialsPage() {
     <MemberShell title="Financial Ledger" subtitle="Your complete dues and voluntary contribution records">
       <div style={{ display: 'grid', gap: 24, fontFamily: 'Inter, sans-serif', color: '#1E293B' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-          <Link href='/me' className="no-print" style={{ textDecoration: 'none', color: '#10233f', fontWeight: 700 }}>
+          <Link href='/me' className="ksji-pill-link no-print">
             ← Back to Overview
           </Link>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>

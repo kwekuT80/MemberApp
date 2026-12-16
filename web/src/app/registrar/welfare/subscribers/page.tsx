@@ -220,8 +220,8 @@ export default function WelfareSubscribersPage() {
         
         {/* Navigation & Actions Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginBottom: 24 }}>
-          <Link href="/registrar/welfare" style={{ color: '#F59E0B', textDecoration: 'none', fontWeight: 800, fontSize: 14 }}>
-            ← Back to Welfare Dashboard
+          <Link href="/registrar/welfare" className="ksji-pill-link">
+            ← Back to Welfare Hub
           </Link>
           <div style={{ display: 'flex', gap: 12 }}>
             <button 

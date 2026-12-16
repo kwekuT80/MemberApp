@@ -29,9 +29,11 @@ export default async function MeFamilyPage() {
   return (
     <MemberShell title='Family & Dependents' subtitle='Manage spouse, children, and dependent records.'>
       <div style={{ display: 'grid', gap: 18 }}>
-        <Link href='/me' style={{ textDecoration: 'none', color: '#10233f', fontWeight: 700 }}>
-          ← Back to Overview
-        </Link>
+        <div>
+          <Link href='/me' className='ksji-pill-link'>
+            ← Back to Overview
+          </Link>
+        </div>
         <FamilyEditor 
           memberId={member.id} 
           initialSpouse={spouse} 

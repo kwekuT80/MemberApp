@@ -350,7 +350,7 @@ export default function WelfareArrearsPage() {
 
         {/* Back Link */}
         <div style={{ marginBottom: 20 }}>
-          <Link href="/registrar/welfare" style={{ color: '#0F172A', textDecoration: 'none', fontWeight: 700, fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <Link href="/registrar/welfare" className="ksji-pill-link">
             ← Back to Welfare Hub
           </Link>
         </div>

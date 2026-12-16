@@ -432,7 +432,7 @@ export default function BreakdownClient() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
         <Link
           href="/registrar/financials"
-          style={{ textDecoration: 'none', color: '#1E293B', fontWeight: 700, fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+          className="ksji-pill-link"
         >
           ← Back to Financials Hub
         </Link>

@@ -356,7 +356,7 @@ export default async function WelfareDashboardPage() {
           <div style={tableContainerStyle}>
             <div style={tableHeaderStyle}>
               <h3 style={{ fontSize: 16, fontWeight: 800, margin: 0 }}>Recent Member Contributions</h3>
-              <Link href="/registrar/welfare/contributions" style={{ color: '#10B981', fontWeight: 800, fontSize: 13, textDecoration: 'none' }}>
+              <Link href="/registrar/welfare/contributions" className="ksji-pill-link ksji-pill-link--green">
                 View All →
               </Link>
             </div>
@@ -400,7 +400,7 @@ export default async function WelfareDashboardPage() {
           <div style={tableContainerStyle}>
             <div style={tableHeaderStyle}>
               <h3 style={{ fontSize: 16, fontWeight: 800, margin: 0 }}>Recent Benefit Payouts</h3>
-              <Link href="/registrar/welfare/disbursements" style={{ color: '#EF4444', fontWeight: 800, fontSize: 13, textDecoration: 'none' }}>
+              <Link href="/registrar/welfare/disbursements" className="ksji-pill-link" style={{ color: '#B91C1C', borderColor: '#FECACA', background: '#FEF2F2' }}>
                 View All →
               </Link>
             </div>

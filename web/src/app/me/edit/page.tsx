@@ -11,9 +11,11 @@ export default async function MeEditPage() {
   return (
     <MemberShell title='Edit Main Record' subtitle='Update the core member information stored in the members table.'>
       <div style={{ display: 'grid', gap: 18 }}>
-        <Link href='/me' style={{ textDecoration: 'none', color: '#10233f', fontWeight: 700 }}>
-          ← Back to Overview
-        </Link>
+        <div>
+          <Link href='/me' className='ksji-pill-link'>
+            ← Back to Overview
+          </Link>
+        </div>
         <MemberMainForm initialMember={member} mode='self' />
       </div>
     </MemberShell>

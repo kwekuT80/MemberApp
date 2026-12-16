@@ -27,9 +27,11 @@ export default async function MeMilitaryPage() {
   return (
     <MemberShell title='Military' subtitle='Manage your uniform and rank details.'>
       <div style={{ display: 'grid', gap: 18 }}>
-        <Link href='/me' style={{ textDecoration: 'none', color: '#10233f', fontWeight: 700 }}>
-          ← Back to Overview
-        </Link>
+        <div>
+          <Link href='/me' className='ksji-pill-link'>
+            ← Back to Overview
+          </Link>
+        </div>
         <MilitaryEditor memberId={member.id} initialMilitary={military} initialRanks={ranks} />
       </div>
     </MemberShell>

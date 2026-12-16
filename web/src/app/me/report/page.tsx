@@ -48,7 +48,7 @@ export default async function PersonalReportPage() {
         
         {/* Navigation Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 24 }}>
-          <Link href="/me" style={{ textDecoration: 'none', color: '#1E293B', fontWeight: 700, fontSize: 14 }}>
+          <Link href="/me" className="ksji-pill-link">
             ← Back to Overview
           </Link>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>

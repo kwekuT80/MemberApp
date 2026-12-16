@@ -111,7 +111,7 @@ export default function MoMoUploadPage() {
         
         {/* Navigation */}
         <div style={{ marginBottom: 20 }}>
-          <Link href="/me" style={{ textDecoration: 'none', color: '#1E293B', fontWeight: 700, fontSize: 14 }}>
+          <Link href="/me" className="ksji-pill-link">
             ← Back to Overview
           </Link>
         </div>

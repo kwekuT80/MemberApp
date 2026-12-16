@@ -81,26 +81,24 @@ export default function MemberGoodStandingPage() {
       <div style={{ maxWidth: 960, margin: '0 auto', paddingBottom: 60 }}>
         {/* Navigation & Action Bar */}
         <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 24 }}>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
             <Link
               href="/registrar/members"
-              style={{ textDecoration: 'none', color: '#475569', fontWeight: 700, fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+              className="ksji-pill-link"
             >
               ← Member Directory
             </Link>
-            <span style={{ color: '#CBD5E1' }}>•</span>
             <Link
               href={`/registrar/members/${id}`}
-              style={{ textDecoration: 'none', color: '#2563EB', fontWeight: 700, fontSize: 13 }}
+              className="ksji-pill-link ksji-pill-link--blue"
             >
-              View Profile
+              👤 View Profile
             </Link>
-            <span style={{ color: '#CBD5E1' }}>•</span>
             <Link
               href={`/registrar/members/${id}/dossier`}
-              style={{ textDecoration: 'none', color: '#2563EB', fontWeight: 700, fontSize: 13 }}
+              className="ksji-pill-link ksji-pill-link--sky"
             >
-              Master Dossier
+              📊 Master Dossier
             </Link>
           </div>
 

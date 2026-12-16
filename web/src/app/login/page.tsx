@@ -23,11 +23,11 @@ export default async function LoginPage() {
 
         <LoginForm />
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
-          <Link href="/forgot-password" style={{ color: '#10233F', fontWeight: 700, textDecoration: 'none' }}>
-            Forgot password?
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <Link href="/forgot-password" className="ksji-pill-link">
+            🔑 Forgot password?
           </Link>
-          <Link href="/privacy" style={{ color: '#047857', fontWeight: 700, textDecoration: 'none' }}>
+          <Link href="/privacy" className="ksji-pill-link ksji-pill-link--green">
             🛡️ Privacy Policy (Act 843)
           </Link>
         </div>

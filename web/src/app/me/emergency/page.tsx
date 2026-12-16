@@ -23,9 +23,11 @@ export default async function MeEmergencyPage() {
   return (
     <MemberShell title='Emergency Contacts' subtitle='Manage your emergency contact records.'>
       <div style={{ display: 'grid', gap: 18 }}>
-        <Link href='/me' style={{ textDecoration: 'none', color: '#10233f', fontWeight: 700 }}>
-          ← Back to Overview
-        </Link>
+        <div>
+          <Link href='/me' className='ksji-pill-link'>
+            ← Back to Overview
+          </Link>
+        </div>
         <EmergencyContactsEditor memberId={member.id} initialContacts={contacts} />
       </div>
     </MemberShell>

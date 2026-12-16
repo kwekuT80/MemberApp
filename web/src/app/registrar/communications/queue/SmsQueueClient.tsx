@@ -171,12 +171,11 @@ export default function SmsQueueClient({ initialOverview }: Props) {
     <div style={{ display: 'grid', gap: 22 }}>
       {/* Top Navigation */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-          <Link href="/registrar/communications" style={{ fontSize: 13, color: '#C9A84C', fontWeight: 700, textDecoration: 'none' }}>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <Link href="/registrar/communications" className="ksji-pill-link">
             ← Communications Hub
           </Link>
-          <span style={{ color: '#cbd5e1' }}>•</span>
-          <Link href="/registrar/communications/send" style={{ fontSize: 13, color: '#2563eb', fontWeight: 700, textDecoration: 'none' }}>
+          <Link href="/registrar/communications/send" className="ksji-pill-link ksji-pill-link--blue">
             📢 Targeted Broadcast Composer
           </Link>
         </div>
