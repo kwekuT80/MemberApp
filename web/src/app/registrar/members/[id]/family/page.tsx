@@ -30,9 +30,11 @@ export default async function RegistrarMemberFamilyPage({ params }: { params: Pr
   return (
     <RegistrarShell title='Family & Dependents' subtitle='Manage spouse, children, and dependent records for the selected member.'>
       <div style={{ display: 'grid', gap: 18 }}>
-        <Link href={`/registrar/members/${id}`} style={{ textDecoration: 'none', color: '#10233f', fontWeight: 700 }}>
-          Back to member
-        </Link>
+        <div>
+          <Link href={`/registrar/members/${id}`} className='ksji-pill-link'>
+            ← Back to Member
+          </Link>
+        </div>
         <FamilyEditor 
           memberId={member.id} 
           initialSpouse={spouse} 

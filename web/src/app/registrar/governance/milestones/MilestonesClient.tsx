@@ -497,12 +497,11 @@ export default function MilestonesClient({ data }: Props) {
     <div style={{ display: 'grid', gap: 22 }}>
       {/* Top Navigation & Tabs */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          <Link href="/registrar" style={{ fontSize: 13, color: '#C9A84C', fontWeight: 700, textDecoration: 'none' }}>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <Link href="/registrar" className="ksji-pill-link">
             ← Registrar Dashboard
           </Link>
-          <span style={{ color: '#cbd5e1' }}>•</span>
-          <Link href="/registrar/governance" style={{ fontSize: 13, color: '#2563eb', fontWeight: 700, textDecoration: 'none' }}>
+          <Link href="/registrar/governance" className="ksji-pill-link ksji-pill-link--blue">
             🏛️ Governance &amp; Temples Hub
           </Link>
         </div>

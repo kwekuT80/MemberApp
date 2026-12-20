@@ -59,10 +59,10 @@ export default function IDCardPage() {
       <div style={{ maxWidth: 420, margin: '0 auto' }}>
         <button 
           onClick={() => router.back()} 
-          style={{ background: 'none', border: 'none', color: '#C9A84C', fontWeight: 800, cursor: 'pointer', marginBottom: 20 }}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(201, 168, 76, 0.14)', border: '1px solid rgba(201, 168, 76, 0.45)', color: '#C9A84C', padding: '8px 14px', borderRadius: 10, fontSize: 13, fontWeight: 800, cursor: 'pointer', marginBottom: 20 }}
           className="no-print"
         >
-          ‹ BACK TO PROFILE
+          ← Back to Profile
         </button>
 
         <div style={{ 

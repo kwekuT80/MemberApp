@@ -37,7 +37,7 @@ export default async function MemberAttendancePage() {
     <MemberShell title="Meeting Attendance" subtitle="Live geofenced check-in and excuse management.">
       <div style={{ display: 'grid', gap: 18 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-          <Link href='/me' style={{ textDecoration: 'none', color: '#10233f', fontWeight: 700 }}>
+          <Link href='/me' className='ksji-pill-link'>
             ← Back to Overview
           </Link>
           <Link

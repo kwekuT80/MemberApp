@@ -86,18 +86,7 @@ export default function GoodStandingCertificate({
           boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
         }}
       >
-        <Link 
-          href={backHref}
-          style={{
-            textDecoration: 'none',
-            color: '#10233F',
-            fontWeight: 700,
-            fontSize: 13,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6
-          }}
-        >
+        <Link href={backHref} className="ksji-pill-link">
           <span>←</span> Back
         </Link>
 

@@ -318,26 +318,24 @@ export default function BatchDuesStatementsPage() {
 
           {/* Top Breadcrumb Navigation */}
           <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
               <Link
                 href="/registrar/reports"
-                style={{ textDecoration: 'none', color: '#475569', fontWeight: 700, fontSize: 13 }}
+                className="ksji-pill-link"
               >
                 ← Reports Hub
               </Link>
-              <span style={{ color: '#CBD5E1' }}>•</span>
               <Link
                 href="/registrar/reports/good-standing"
-                style={{ textDecoration: 'none', color: '#15803D', fontWeight: 700, fontSize: 13 }}
+                className="ksji-pill-link ksji-pill-link--green"
               >
                 📜 Good Standing Studio
               </Link>
-              <span style={{ color: '#CBD5E1' }}>•</span>
               <Link
                 href="/registrar/members"
-                style={{ textDecoration: 'none', color: '#2563EB', fontWeight: 700, fontSize: 13 }}
+                className="ksji-pill-link ksji-pill-link--blue"
               >
-                Member Directory
+                👥 Member Directory
               </Link>
             </div>
 

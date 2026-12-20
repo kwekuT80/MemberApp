@@ -373,11 +373,12 @@ export default function BroadcastComposerClient({ members }: Props) {
         <div>
           <Link
             href="/registrar/communications"
-            style={{ fontSize: 13, color: '#C9A84C', textDecoration: 'none', fontWeight: 700 }}
+            className="ksji-pill-link"
+            style={{ marginBottom: 10 }}
           >
             ← Back to Communications Hub
           </Link>
-          <h2 style={{ margin: '6px 0 0', color: 'var(--navy)', fontWeight: 800, fontSize: 22 }}>
+          <h2 style={{ margin: '0', color: 'var(--navy)', fontWeight: 800, fontSize: 22 }}>
             📢 Targeted Broadcast Composer
           </h2>
         </div>

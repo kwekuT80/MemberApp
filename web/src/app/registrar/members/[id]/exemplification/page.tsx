@@ -37,12 +37,14 @@ export default async function RegistrarMemberExemplificationPage({
       subtitle='Manage Knighthood exemplification records for the selected brother.'
     >
       <div style={{ display: 'grid', gap: 18 }}>
-        <Link
-          href={`/registrar/members/${id}`}
-          style={{ textDecoration: 'none', color: '#10233f', fontWeight: 700 }}
-        >
-          ← Back to Member Profile
-        </Link>
+        <div>
+          <Link
+            href={`/registrar/members/${id}`}
+            className='ksji-pill-link'
+          >
+            ← Back to Member Profile
+          </Link>
+        </div>
         <DegreesEditor memberId={member.id} initialDegrees={degrees} degreeTypes={degreeTypes} member={member} />
         <SameDateExemplificationPanel cohorts={sameDateCohorts} isRegistrar={true} />
       </div>

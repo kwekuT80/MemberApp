@@ -142,7 +142,7 @@ export default function VerificationQueuePage() {
         
         {/* Navigation */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-          <Link href="/registrar/financials" style={{ textDecoration: 'none', color: '#1E293B', fontWeight: 700, fontSize: 14 }}>
+          <Link href="/registrar/financials" className="ksji-pill-link">
             ← Back to Financial Hub
           </Link>
 
