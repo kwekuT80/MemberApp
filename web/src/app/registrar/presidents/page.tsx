@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 import React from 'react';
 import RegistrarShell from '@/components/layout/RegistrarShell';
 import { createClient } from '@/lib/supabase/server';
+import { isLocalCommanderyLevel, isPositionConcluded } from '@/lib/utils/ksji-logic';
 import RollOfWorthyPresidentsClient, { PresidentItem } from '@/components/presidents/RollOfWorthyPresidentsClient';
 
 export default async function RollOfWorthyPresidentsPage() {
@@ -14,6 +15,7 @@ export default async function RollOfWorthyPresidentsPage() {
     .select(`
       id,
       position_title,
+      level,
       date_from,
       date_to,
       members!inner (
@@ -30,7 +32,8 @@ export default async function RollOfWorthyPresidentsPage() {
 
   // Group contiguous/sequential terms for each president dynamically
   const presidentsList: PresidentItem[] = [];
-  const rawList = dbPositions || [];
+  const rawList = (dbPositions || []).filter((p: any) => isLocalCommanderyLevel(p.level));
+  const currentYear = new Date().getFullYear();
 
   let currentSeq = 1;
 
@@ -40,12 +43,14 @@ export default async function RollOfWorthyPresidentsPage() {
     if (!m) continue;
 
     const fromYear = item.date_from ? item.date_from.substring(0, 4) : '';
+    let lastDateTo = item.date_to || null;
     let toYear = item.date_to ? item.date_to.substring(0, 4) : '';
-    let endYearNum = toYear ? parseInt(toYear, 10) : new Date().getFullYear();
+    let endYearNum = toYear ? parseInt(toYear, 10) : currentYear;
 
     // Check if next consecutive position is for the same member to combine terms (e.g. 2020-2021 & 2022-2023 -> 2020-2023)
     while (i + 1 < rawList.length && (rawList[i + 1].members as any)?.id === m.id) {
       i++;
+      lastDateTo = rawList[i].date_to || null;
       const nextTo = rawList[i].date_to ? rawList[i].date_to.substring(0, 4) : '';
       if (nextTo) {
         toYear = nextTo;
@@ -56,13 +61,13 @@ export default async function RollOfWorthyPresidentsPage() {
     }
 
     const startYearNum = fromYear ? parseInt(fromYear, 10) : 1996;
-    const isIncumbent = !toYear || endYearNum >= 2026;
+    const isIncumbent = !lastDateTo || !isPositionConcluded({ date_to: lastDateTo });
 
     let tenure = '';
     let duration = '';
 
     if (isIncumbent) {
-      tenure = `${fromYear || '2026'}–Present`;
+      tenure = `${fromYear || currentYear}–Present`;
       duration = 'Incumbent';
     } else {
       tenure = `${fromYear}–${toYear}`;

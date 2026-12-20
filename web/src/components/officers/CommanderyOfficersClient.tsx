@@ -12,7 +12,7 @@ import {
   assignOfficerPosition,
   deleteOfficerPosition,
 } from '@/services/officersService';
-import { formatDisplayDate } from '@/lib/utils/ksji-logic';
+import { formatDisplayDate, isPositionActive, isPositionConcluded } from '@/lib/utils/ksji-logic';
 
 interface Props {
   initialPositions: any[];
@@ -206,9 +206,20 @@ export default function CommanderyOfficersClient({
       isDeceased: boolean;
     }> = [];
 
+    const activePresidentIds = new Set<string>();
+    positions.forEach((p) => {
+      const norm = normalizePositionTitle(p.position_title);
+      if ((norm === 'Worthy President' || norm === 'President') && isPositionActive(p) && p.members?.id) {
+        activePresidentIds.add(p.members.id);
+      }
+    });
+
     const presPositions = positions.filter((p) => {
       const norm = normalizePositionTitle(p.position_title);
-      return norm === 'Worthy President' || norm === 'President';
+      const isPres = norm === 'Worthy President' || norm === 'President';
+      if (!isPres || !p.members) return false;
+      if (activePresidentIds.has(p.members.id)) return false;
+      return isPositionConcluded(p);
     });
 
     const seenMembers = new Set<string>();

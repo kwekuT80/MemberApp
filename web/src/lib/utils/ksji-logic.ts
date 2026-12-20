@@ -707,6 +707,7 @@ export function getOfficialDegreeDetail(
 
 export interface LeadershipOfficeSummary {
   activeOffice: string | null;
+  isCurrentPresident: boolean;
   isPastPresident: boolean;
   pastPresidentTitle: string | null;
   allOfficesHeld: string[];
@@ -721,14 +722,76 @@ export interface MemberLatestPositionResult {
 }
 
 /**
+ * Returns true if the position level belongs to the Local Commandery (or is unspecified legacy Local).
+ */
+export function isLocalCommanderyLevel(level?: string | null): boolean {
+  const normalized = String(level || '').trim().toLowerCase();
+  return normalized === '' || normalized === 'local';
+}
+
+function normalizePositionDate(
+  raw?: string | null,
+  boundary: 'start' | 'end' = 'start'
+): string | null {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  if (/^\d{4}-\d{2}$/.test(s)) return `${s}-${boundary === 'start' ? '01' : '31'}`;
+  if (/^\d{4}$/.test(s)) return `${s}-${boundary === 'start' ? '01-01' : '12-31'}`;
+  const parsed = new Date(s);
+  if (!isNaN(parsed.getTime())) return parsed.toISOString().slice(0, 10);
+  return null;
+}
+
+/**
+ * Determines whether a leadership position record is currently active as of refDate.
+ * Undated claims (missing both date_from and date_to) are never treated as active.
+ */
+export function isPositionActive(
+  pos?: { date_from?: string | null; date_to?: string | null } | null,
+  refDate: Date = new Date()
+): boolean {
+  if (!pos) return false;
+  const fromIso = normalizePositionDate(pos.date_from, 'start');
+  const toIso = normalizePositionDate(pos.date_to, 'end');
+  if (!fromIso && !toIso) return false;
+
+  const refIso = refDate.toISOString().slice(0, 10);
+  if (fromIso && fromIso > refIso) return false;
+  if (toIso && toIso < refIso) return false;
+  return true;
+}
+
+/**
+ * Determines whether a leadership position record has strictly concluded prior to refDate.
+ */
+export function isPositionConcluded(
+  pos?: { date_to?: string | null } | null,
+  refDate: Date = new Date()
+): boolean {
+  if (!pos) return false;
+  const toIso = normalizePositionDate(pos.date_to, 'end');
+  if (!toIso) return false;
+  const refIso = refDate.toISOString().slice(0, 10);
+  return toIso < refIso;
+}
+
+export function isCommanderyPresidentTitle(title?: string | null): boolean {
+  const t = String(title || '').trim().toLowerCase();
+  if (!t || t.includes('vice') || t.includes('past') || t === 'pwp') return false;
+  return t === 'president' || t === 'worthy president';
+}
+
+/**
  * Resolves the true latest / current executive office or leadership position held by a member.
- * 
+ *
  * Rules:
- * 1. Currently active positions with official dates covering the current year take highest priority.
- * 2. Past positions with official dates take second priority, ordered descending by date_from.
- * 3. Undated position claims from forms (where neither date_from nor date_to are provided) have lowest priority
+ * 1. Currently active positions covering today (date_from <= today && (!date_to || date_to >= today)) take highest priority.
+ * 2. Local Commandery positions take precedence over external/other levels when both are active.
+ * 3. Past positions with official dates take second priority, ordered descending by date_from.
+ * 4. Undated position claims from forms (where neither date_from nor date_to are provided) have lowest priority
  *    and NEVER supersede dated appointments or official administration positions.
- * 4. If no relational positions exist, gracefully falls back to uniform_positions if populated.
+ * 5. If no relational positions exist, gracefully falls back to uniform_positions if populated.
  */
 export function resolveMemberLatestPosition(
   positions?: Array<{
@@ -739,7 +802,7 @@ export function resolveMemberLatestPosition(
   }> | null,
   fallbackUniformPositions?: string | null
 ): MemberLatestPositionResult | null {
-  const currentYear = new Date().getFullYear();
+  const refDate = new Date();
 
   const valid = (positions || []).filter(
     (p) => p && typeof p.position_title === 'string' && p.position_title.trim() !== ''
@@ -757,26 +820,27 @@ export function resolveMemberLatestPosition(
   }
 
   const sorted = [...valid].sort((a, b) => {
-    const aFrom = a.date_from ? parseInt(a.date_from.substring(0, 4), 10) : null;
-    const aTo = a.date_to ? parseInt(a.date_to.substring(0, 4), 10) : null;
-    const bFrom = b.date_from ? parseInt(b.date_from.substring(0, 4), 10) : null;
-    const bTo = b.date_to ? parseInt(b.date_to.substring(0, 4), 10) : null;
-
-    const aHasDates = !!(aFrom || aTo);
-    const bHasDates = !!(bFrom || bTo);
+    const aHasDates = !!(normalizePositionDate(a.date_from, 'start') || normalizePositionDate(a.date_to, 'end'));
+    const bHasDates = !!(normalizePositionDate(b.date_from, 'start') || normalizePositionDate(b.date_to, 'end'));
 
     // Dated appointments always supersede undated claims
     if (aHasDates && !bHasDates) return -1;
     if (!aHasDates && bHasDates) return 1;
 
     // Both dated: check if currently active
-    const aIsActive = (aFrom && aFrom <= currentYear && (!aTo || aTo >= currentYear)) || (aTo && aTo >= currentYear);
-    const bIsActive = (bFrom && bFrom <= currentYear && (!bTo || bTo >= currentYear)) || (bTo && bTo >= currentYear);
+    const aIsActive = isPositionActive(a, refDate);
+    const bIsActive = isPositionActive(b, refDate);
 
     if (aIsActive && !bIsActive) return -1;
     if (!aIsActive && bIsActive) return 1;
 
-    // Sort by most recent start year
+    // Prefer Local Commandery office over external level when tied
+    const aLocal = isLocalCommanderyLevel(a.level);
+    const bLocal = isLocalCommanderyLevel(b.level);
+    if (aLocal && !bLocal) return -1;
+    if (!aLocal && bLocal) return 1;
+
+    // Sort by most recent start date
     const aStart = a.date_from || '';
     const bStart = b.date_from || '';
     if (bStart !== aStart) return bStart.localeCompare(aStart);
@@ -789,16 +853,9 @@ export function resolveMemberLatestPosition(
   const best = sorted[0];
   if (!best) return null;
 
-  const bFrom = best.date_from ? parseInt(best.date_from.substring(0, 4), 10) : null;
-  const bTo = best.date_to ? parseInt(best.date_to.substring(0, 4), 10) : null;
-  const isCurrent = !!(
-    (bFrom && bFrom <= currentYear && (!bTo || bTo >= currentYear)) ||
-    (bTo && bTo >= currentYear)
-  );
-
   return {
     title: best.position_title!.trim(),
-    isCurrent,
+    isCurrent: isPositionActive(best, refDate),
     dateFrom: best.date_from,
     dateTo: best.date_to,
     level: best.level,
@@ -806,39 +863,40 @@ export function resolveMemberLatestPosition(
 }
 
 /**
- * Evaluates leadership history to extract active executive offices and Past Worthy President status.
+ * Evaluates leadership history to extract active executive offices, incumbent President, and Past Worthy President status.
  * Undated claims from forms never supersede dated records and are never assumed active.
  */
 export function getLeadershipOfficeSummary(
   positions?: Array<{ position_title?: string | null; date_from?: string | null; date_to?: string | null; level?: string | null }> | null
 ): LeadershipOfficeSummary {
   if (!positions || !Array.isArray(positions) || positions.length === 0) {
-    return { activeOffice: null, isPastPresident: false, pastPresidentTitle: null, allOfficesHeld: [] };
+    return { activeOffice: null, isCurrentPresident: false, isPastPresident: false, pastPresidentTitle: null, allOfficesHeld: [] };
   }
 
-  const currentYear = new Date().getFullYear();
+  const refDate = new Date();
   let activeOffice: string | null = null;
-  let isPastPresident = false;
+  let isCurrentPresident = false;
+  let hasPastPresidency = false;
   const allOfficesHeld: string[] = [];
 
-  // Sort positions so dated active positions rank first, then past dated, then undated
+  // Sort positions so dated active Local positions rank first, then other active, then past dated, then undated
   const sorted = [...positions].sort((a, b) => {
-    const aFrom = a.date_from ? parseInt(a.date_from.substring(0, 4), 10) : null;
-    const aTo = a.date_to ? parseInt(a.date_to.substring(0, 4), 10) : null;
-    const bFrom = b.date_from ? parseInt(b.date_from.substring(0, 4), 10) : null;
-    const bTo = b.date_to ? parseInt(b.date_to.substring(0, 4), 10) : null;
-
-    const aHasDates = !!(aFrom || aTo);
-    const bHasDates = !!(bFrom || bTo);
+    const aHasDates = !!(normalizePositionDate(a.date_from, 'start') || normalizePositionDate(a.date_to, 'end'));
+    const bHasDates = !!(normalizePositionDate(b.date_from, 'start') || normalizePositionDate(b.date_to, 'end'));
 
     if (aHasDates && !bHasDates) return -1;
     if (!aHasDates && bHasDates) return 1;
 
-    const aIsActive = (aFrom && aFrom <= currentYear && (!aTo || aTo >= currentYear)) || (aTo && aTo >= currentYear);
-    const bIsActive = (bFrom && bFrom <= currentYear && (!bTo || bTo >= currentYear)) || (bTo && bTo >= currentYear);
+    const aIsActive = isPositionActive(a, refDate);
+    const bIsActive = isPositionActive(b, refDate);
 
     if (aIsActive && !bIsActive) return -1;
     if (!aIsActive && bIsActive) return 1;
+
+    const aLocal = isLocalCommanderyLevel(a.level);
+    const bLocal = isLocalCommanderyLevel(b.level);
+    if (aLocal && !bLocal) return -1;
+    if (!aLocal && bLocal) return 1;
 
     const aStart = a.date_from || '';
     const bStart = b.date_from || '';
@@ -856,42 +914,33 @@ export function getLeadershipOfficeSummary(
     }
 
     const titleLower = title.toLowerCase();
-    const fromYear = pos.date_from ? parseInt(pos.date_from.substring(0, 4), 10) : null;
-    const endYear = pos.date_to ? parseInt(pos.date_to.substring(0, 4), 10) : null;
-    const hasConcludedDate = Boolean(pos.date_to && pos.date_to.trim() !== '' && endYear && endYear < currentYear);
+    const isLocal = isLocalCommanderyLevel(pos.level);
+    const active = isPositionActive(pos, refDate);
+    const concluded = isPositionConcluded(pos, refDate);
 
-    // Only flag as Past Worthy President if explicitly recorded as past, or if tenure has concluded
-    if (titleLower.includes('past worthy president') || titleLower === 'pwp') {
-      isPastPresident = true;
-    } else if (titleLower === 'president' || titleLower === 'worthy president') {
-      if (hasConcludedDate) {
-        isPastPresident = true;
-      }
+    if (active && !activeOffice) {
+      activeOffice = title;
     }
 
-    // Check if active: MUST have dates and encompass currentYear, or have start date with no end date
-    if (fromYear || endYear) {
-      const isActive = (fromYear && fromYear <= currentYear && (!endYear || endYear >= currentYear)) ||
-                       (endYear && endYear >= currentYear);
-      if (isActive && !activeOffice) {
-        activeOffice = title;
+    if (isLocal && isCommanderyPresidentTitle(title)) {
+      if (active) {
+        isCurrentPresident = true;
+      } else if (concluded) {
+        hasPastPresidency = true;
       }
+    } else if (isLocal && (titleLower.includes('past worthy president') || titleLower.includes('past president') || titleLower === 'pwp')) {
+      hasPastPresidency = true;
     }
   }
 
-  // If the member is CURRENTLY the active/incumbent Worthy President,
-  // they must NOT be displayed as a Past Worthy President
-  const isIncumbentPresident = Boolean(
-    activeOffice && (
-      activeOffice.toLowerCase().includes('worthy president') ||
-      activeOffice.toLowerCase() === 'president'
-    )
-  );
+  // Incumbent Worthy President must NEVER be flagged as a Past President while holding office
+  const isPastPresident = hasPastPresidency && !isCurrentPresident;
 
   return {
     activeOffice,
-    isPastPresident: isPastPresident && !isIncumbentPresident,
-    pastPresidentTitle: isPastPresident && !isIncumbentPresident ? 'Past Worthy President (PWP)' : null,
+    isCurrentPresident,
+    isPastPresident,
+    pastPresidentTitle: isPastPresident ? 'Past Worthy President (PWP)' : null,
     allOfficesHeld,
   };
 }

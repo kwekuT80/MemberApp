@@ -4,6 +4,7 @@ import React from 'react';
 import RegistrarShell from '@/components/layout/RegistrarShell';
 import { requireRegistrar } from '@/lib/auth/requireRegistrar';
 import { createClient } from '@/lib/supabase/server';
+import { getLeadershipOfficeSummary, isPositionActive } from '@/lib/utils/ksji-logic';
 import { getAllMemberSummaries } from '@/services/financialService';
 import BroadcastComposerClient from './BroadcastComposerClient';
 
@@ -50,7 +51,7 @@ export default async function BroadcastComposerPage() {
   // 3. Fetch leadership positions
   const { data: positions } = await supabase
     .from('positions')
-    .select('member_id, position_title, date_from, date_to');
+    .select('member_id, position_title, level, date_from, date_to');
 
   // 4. Fetch financial summaries
   let financialMap = new Map<string, any>();
@@ -108,22 +109,15 @@ export default async function BroadcastComposerPage() {
         ['transfer-out', 'dismissed', 'deceased'].includes(String(m.status || '').toLowerCase()) ||
         Boolean(m.is_deceased);
 
-      const isPastPresident =
-        !isTransferredOrDismissed &&
-        memPositions.some((p) => {
-          const t = String(p.position_title || '').toLowerCase();
-          return (
-            t.includes('past worthy president') ||
-            ((t.includes('worthy president') || t === 'president') && p.date_to)
-          );
-        });
+      const leadership = getLeadershipOfficeSummary(memPositions);
+      const isPastPresident = !isTransferredOrDismissed && leadership.isPastPresident;
 
       const isTrustee =
         !isTransferredOrDismissed &&
         (memPositions.some((p) => {
           const t = String(p.position_title || '').toLowerCase();
-          return t.includes('trustee');
-        }) || isPastPresident);
+          return t.includes('trustee') && isPositionActive(p);
+        }) || leadership.isCurrentPresident || isPastPresident);
 
       let highestDegree: EnrichedBroadcastMember['highestDegree'] = 'Knight (1st Degree)';
       if (has5th) highestDegree = 'Noble (5th Degree)';
@@ -137,7 +131,7 @@ export default async function BroadcastComposerPage() {
       const cohortYear = cohortDate ? String(cohortDate).substring(0, 4) : 'Unknown';
 
       const activePositions = memPositions
-        .filter((p) => !p.date_to)
+        .filter((p) => isPositionActive(p))
         .map((p) => p.position_title);
 
       const totalAssessed = fin ? parseFloat(fin.total_assessed || 0) : 0;

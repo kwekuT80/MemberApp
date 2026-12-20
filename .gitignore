@@ -29,9 +29,11 @@ ledger_excel_sheets/
 
 
 
-# Documentation PDFs & Markdown
+# Documentation PDFs, HTML Manuals & Markdown
 *.pdf
 *.md
+docs/*.html
+scripts/SPOKEN_TRAINING_DIALOG.txt
 
 # Local Roll Book Images
 roll_book/

@@ -4,6 +4,7 @@ import React from 'react';
 import RegistrarShell from '@/components/layout/RegistrarShell';
 import { requireRegistrar } from '@/lib/auth/requireRegistrar';
 import { createClient } from '@/lib/supabase/server';
+import { getLeadershipOfficeSummary } from '@/lib/utils/ksji-logic';
 import InitiationCohortsClient, { CohortMemberItem } from './InitiationCohortsClient';
 
 export default async function InitiationCohortsPage() {
@@ -110,10 +111,7 @@ export default async function InitiationCohortsPage() {
         return t.includes('4th') || t.includes('fourth') || t.includes('chevalier');
       });
 
-      const isPastPres = memPositions.some(p => {
-        const t = String(p.position_title || '').toLowerCase();
-        return t.includes('worthy president') || t === 'president' || t.includes('past worthy president');
-      });
+      const leadership = getLeadershipOfficeSummary(memPositions);
 
       let highestDegree = '1st Degree';
       if (has5th) highestDegree = '5th Degree (Noble)';
@@ -152,7 +150,8 @@ export default async function InitiationCohortsPage() {
         highestDegree,
         isChevalier: has4th,
         isNoble: has5th,
-        isPastPresident: isPastPres
+        isCurrentPresident: leadership.isCurrentPresident,
+        isPastPresident: leadership.isPastPresident
       });
     });
   }

@@ -34,6 +34,7 @@ export interface CohortMemberItem {
   highestDegree?: string | null;
   isChevalier?: boolean;
   isNoble?: boolean;
+  isCurrentPresident?: boolean;
   isPastPresident?: boolean;
 }
 
@@ -184,7 +185,7 @@ export default function InitiationCohortsClient({
 
       // Only elevated cohorts filter (Nobles / Chevaliers / Presidents)
       if (onlyElevatedCohorts) {
-        if (!m.isPastPresident && !m.isNoble && !m.isChevalier) return false;
+        if (!m.isCurrentPresident && !m.isPastPresident && !m.isNoble && !m.isChevalier) return false;
       }
 
       // Search query
@@ -259,7 +260,7 @@ export default function InitiationCohortsClient({
         const archivedCount = sortedMembers.filter(m => m.status === 'Archived Roll').length;
         const chevalierCount = sortedMembers.filter(m => m.isChevalier).length;
         const nobleCount = sortedMembers.filter(m => m.isNoble).length;
-        const presidentCount = sortedMembers.filter(m => m.isPastPresident).length;
+        const presidentCount = sortedMembers.filter(m => m.isCurrentPresident || m.isPastPresident).length;
 
         return {
           dateKey: item.dateKey,
@@ -331,7 +332,7 @@ export default function InitiationCohortsClient({
     let multiYearsCount = multiCohortYearsSet.size;
     let totalChevaliers = members.filter(m => m.isChevalier).length;
     let totalNobles = members.filter(m => m.isNoble).length;
-    let totalPresidents = members.filter(m => m.isPastPresident).length;
+    let totalPresidents = members.filter(m => m.isCurrentPresident || m.isPastPresident).length;
 
     return {
       totalBrothers,
@@ -1641,7 +1642,12 @@ function CohortCard({ cohort }: { cohort: CohortGroup }) {
                       <div>
                         <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '13.5px', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                           <span>{m.fullName}</span>
-                          {m.isPastPresident && (
+                          {m.isCurrentPresident && (
+                            <span style={{ background: 'linear-gradient(135deg, #FEF3C7 0%, #FDE68A 100%)', color: '#78350F', border: '1px solid #F59E0B', borderRadius: '4px', padding: '1px 6px', fontSize: '10.5px', fontWeight: 800 }}>
+                              👑 Worthy President
+                            </span>
+                          )}
+                          {!m.isCurrentPresident && m.isPastPresident && (
                             <span style={{ background: '#fef9c3', color: '#854d0e', border: '1px solid #fde047', borderRadius: '4px', padding: '1px 6px', fontSize: '10.5px', fontWeight: 800 }}>
                               👑 Past President
                             </span>

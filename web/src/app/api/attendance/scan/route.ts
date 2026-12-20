@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { getLeadershipOfficeSummary } from '@/lib/utils/ksji-logic';
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -81,7 +82,7 @@ export async function POST(request: Request) {
     const getMemberHonors = async (mid: string, title?: string) => {
       const [{ data: degrees }, { data: positions }] = await Promise.all([
         supabase.from('degrees').select('degree_type').eq('member_id', mid),
-        supabase.from('positions').select('position_title, date_to').eq('member_id', mid),
+        supabase.from('positions').select('position_title, level, date_from, date_to').eq('member_id', mid),
       ]);
 
       let highestDegree = 'Knight (1st Degree)';
@@ -97,8 +98,8 @@ export async function POST(request: Request) {
       else if (has3rd) highestDegree = 'Knight (3rd Degree)';
       else if (has2nd) highestDegree = 'Knight (2nd Degree)';
 
-      const activePositions = (positions || []).filter((p: any) => !p.date_to);
-      const officeTitle = activePositions[0]?.position_title || (positions && positions.length > 0 ? positions[0].position_title : null);
+      const leadership = getLeadershipOfficeSummary(positions);
+      const officeTitle = leadership.activeOffice || leadership.pastPresidentTitle || null;
 
       return { highestDegree, officeTitle };
     };

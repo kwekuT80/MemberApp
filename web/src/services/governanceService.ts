@@ -18,7 +18,7 @@ import {
 } from '@/types/officers';
 import { PresidentItem } from '@/components/presidents/RollOfWorthyPresidentsClient';
 import { KSJI_COMMANDERY_COMMITTEES } from '@/lib/constants/committees';
-import { isSystemMember } from '@/lib/utils/ksji-logic';
+import { isSystemMember, isPositionActive, isPositionConcluded } from '@/lib/utils/ksji-logic';
 
 export async function getGovernanceHubData(): Promise<GovernanceHubData> {
   const admin = await createAdminClient();
@@ -114,7 +114,7 @@ export async function getGovernanceHubData(): Promise<GovernanceHubData> {
     const adminItem = administrationsMap.get(termKey)!;
     const canonicalTitle = normalizePositionTitle(pos.position_title);
 
-    const isIncumbent = !pos.date_to || parseInt(pos.date_to.substring(0, 4), 10) >= currentYear;
+    const isIncumbent = isPositionActive(pos);
     const tenureDisplay = pos.date_from
       ? `${pos.date_from.substring(0, 4)} – ${pos.date_to ? pos.date_to.substring(0, 4) : 'Present'}`
       : 'Tenure Unspecified';
@@ -206,7 +206,8 @@ export async function getGovernanceHubData(): Promise<GovernanceHubData> {
     }
 
     const startYearNum = fromYear ? parseInt(fromYear, 10) : 1996;
-    const isIncumbentPres = !toYear || endYearNum >= currentYear;
+    const lastDateTo = dbPresidents[i]?.date_to || null;
+    const isIncumbentPres = !lastDateTo || !isPositionConcluded({ date_to: lastDateTo });
 
     let tenure = '';
     let duration = '';
@@ -319,7 +320,7 @@ export async function getGovernanceHubData(): Promise<GovernanceHubData> {
       positionTitle: p.position_title,
       dateFrom: p.date_from,
       dateTo: p.date_to,
-      isIncumbent: !p.date_to || parseInt(p.date_to.substring(0, 4), 10) >= currentYear,
+      isIncumbent: isPositionActive(p),
     };
   });
 
@@ -407,7 +408,7 @@ export async function getGovernanceHubData(): Promise<GovernanceHubData> {
       positionTitle: p.position_title,
       dateFrom: p.date_from,
       dateTo: p.date_to,
-      isIncumbent: !p.date_to || parseInt(p.date_to.substring(0, 4), 10) >= currentYear,
+      isIncumbent: isPositionActive(p),
     };
   });
 
