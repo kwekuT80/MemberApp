@@ -15,6 +15,8 @@ export interface Member {
   home_town?: string | null;
   home_region?: string | null;
   residential_address?: string | null;
+  home_latitude?: number | null;
+  home_longitude?: number | null;
   postal_address?: string | null;
   phone?: string | null;
   mobile?: string | null;

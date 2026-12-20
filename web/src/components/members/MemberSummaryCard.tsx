@@ -107,6 +107,32 @@ export default function MemberSummaryCard({ member, editHref='/me/edit', showOwn
         <Field label='Employment' value={value(member.emp_status)} />
         <Field label='Occupation' value={value(member.occupation)} />
         <Field label='Workplace' value={value(member.workplace)} />
+        <Field label='Residential address' value={value(member.residential_address)} />
+        {member.home_latitude != null && member.home_longitude != null && (
+          <div>
+            <div style={{ fontSize: 12, color: '#53657d', marginBottom: 4 }}>Home Location Pin</div>
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${member.home_latitude},${member.home_longitude}`}
+              target='_blank'
+              rel='noopener noreferrer'
+              style={{
+                fontSize: 12,
+                fontWeight: 700,
+                color: '#047857',
+                background: '#ECFDF5',
+                border: '1px solid #A7F3D0',
+                padding: '4px 10px',
+                borderRadius: 6,
+                textDecoration: 'none',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+              }}
+            >
+              📍 View on Google Maps ↗
+            </a>
+          </div>
+        )}
 
         {/* 1. ORDER-WIDE INITIATION */}
         <div>

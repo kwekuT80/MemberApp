@@ -7,6 +7,7 @@ import { Member } from '@/types/member';
 import { saveMember } from '@/services/memberService';
 import { uploadMemberPhoto } from '@/services/photoService';
 import { formatDisplayDate } from '@/lib/utils/ksji-logic';
+import HomeLocationPicker from '@/components/members/HomeLocationPicker';
 
 interface Props {
   initialMember: Member | null;
@@ -184,10 +185,17 @@ export default function MemberMainForm({ initialMember, mode, redirectTo }: Prop
     setMessage(null);
 
     try {
+      const wantedCoords = form.home_latitude != null && form.home_longitude != null;
       const saved = await saveMember(form);
+      const coordsPersisted = saved.home_latitude != null && saved.home_longitude != null;
+
       setForm(saved);
-      setMessage('Record updated successfully.');
-      
+      if (wantedCoords && !coordsPersisted) {
+        setMessage('Textual profile saved. Run the members home_latitude/home_longitude SQL migration in Supabase to store the map pin.');
+      } else {
+        setMessage('Record updated successfully.');
+      }
+
       const nextUrl = redirectTo || (mode === 'self' ? '/me' : `/registrar/members/${saved.id}`);
       if (nextUrl && !form.id) {
         window.location.href = nextUrl;
@@ -216,112 +224,182 @@ export default function MemberMainForm({ initialMember, mode, redirectTo }: Prop
       <form onSubmit={handleSubmit}>
         {/* TAB 0: BIO */}
         {activeTab === 0 && (
-          <div className="grid-cols-2">
-            <div style={{ gridColumn: '1 / -1', marginBottom: 24, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <div style={{ 
-                width: 150, 
-                height: 150, 
-                borderRadius: 12, 
-                border: '2px dashed var(--gold)', 
-                background: '#f8fafc',
+          <div style={{ display: 'grid', gap: 24 }}>
+            {/* Understated Portrait & Identity Header */}
+            <div
+              style={{
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'center',
-                overflow: 'hidden',
-                cursor: 'pointer',
-                position: 'relative'
-              }} onClick={() => document.getElementById('photo-input')?.click()}>
+                gap: 20,
+                flexWrap: 'wrap',
+                padding: 16,
+                borderRadius: 12,
+                background: '#F8FAFC',
+                border: '1px solid #E2E8F0',
+              }}
+            >
+              <div
+                style={{
+                  width: 96,
+                  height: 96,
+                  borderRadius: 12,
+                  border: '2px dashed var(--gold)',
+                  background: '#FFFFFF',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  overflow: 'hidden',
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                }}
+                onClick={() => document.getElementById('photo-input')?.click()}
+              >
                 {form.photo_url ? (
                   <img src={form.photo_url} alt="Portrait" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 ) : (
                   <div style={{ textAlign: 'center', color: 'var(--navy)', opacity: 0.5 }}>
-                    <div style={{ fontSize: 40 }}>👤</div>
-                    <div style={{ fontSize: 12, fontWeight: 700 }}>{uploading ? 'Uploading...' : 'Click to Upload'}</div>
+                    <div style={{ fontSize: 32 }}>👤</div>
+                    <div style={{ fontSize: 10, fontWeight: 700 }}>{uploading ? 'Uploading...' : 'Upload'}</div>
                   </div>
                 )}
               </div>
-              <input 
-                id="photo-input" 
-                type="file" 
-                accept="image/*" 
-                onChange={handlePhotoChange} 
-                style={{ display: 'none' }} 
+              <input
+                id="photo-input"
+                type="file"
+                accept="image/*"
+                onChange={handlePhotoChange}
+                style={{ display: 'none' }}
               />
-              <button 
-                type="button" 
-                onClick={() => document.getElementById('photo-input')?.click()}
-                style={{ marginTop: 12, fontSize: 13, background: 'none', border: 'none', color: 'var(--navy)', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}
-              >
-                Change Portrait Photo
-              </button>
-            </div>
-            <SelectField label="Title" value={form.title} options={TITLES} onChange={(v: string) => updateField('title', v)} />
-            <InputField label="Surname" value={form.surname} onChange={(v: string) => updateField('surname', v)} />
-            <InputField label="First Name" value={form.first_name} onChange={(v: string) => updateField('first_name', v)} />
-            <InputField label="Other Names" value={form.other_names} onChange={(v: string) => updateField('other_names', v)} />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <InputField 
-                label="Date of Birth" 
-                type="date" 
-                value={form.date_of_birth || ''} 
-                onChange={(v: string) => updateField('date_of_birth', v)} 
-              />
-              {form.date_of_birth ? (
-                <div style={{ fontSize: 12, color: '#16A34A', fontWeight: 600, marginTop: -4 }}>
-                  ✓ Birthday celebration auto-synced with birth year ({formatDisplayDate(form.date_of_birth)})
+              <div style={{ flex: 1, minWidth: 200 }}>
+                <div style={{ fontSize: 16, fontWeight: 800, color: '#0F172A' }}>
+                  {[form.title, form.first_name, form.other_names, form.surname].filter(Boolean).join(' ') || 'Member Portrait'}
                 </div>
-              ) : (
-                <div style={{ marginTop: 2, padding: 12, background: '#F8FAFC', borderRadius: 8, border: '1px solid #E2E8F0' }}>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: '#0F172A', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span>🎂</span> Birth Year Unknown? Enter Celebration Month & Day
-                  </div>
-                  <div style={{ display: 'flex', gap: 10 }}>
-                    <div style={{ flex: 2 }}>
-                      <label style={{ fontSize: 11, fontWeight: 600, color: '#64748B', display: 'block', marginBottom: 4 }}>Month</label>
-                      <select 
-                        className="select" 
-                        value={form.birth_month || ''} 
-                        onChange={e => updateField('birth_month', e.target.value ? Number(e.target.value) : null)}
-                        style={{ width: '100%', padding: '6px 10px', fontSize: 13 }}
-                      >
-                        <option value="">-- Select Month --</option>
-                        {['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].map((m, idx) => (
-                          <option key={m} value={idx + 1}>{m}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div style={{ flex: 1 }}>
-                      <label style={{ fontSize: 11, fontWeight: 600, color: '#64748B', display: 'block', marginBottom: 4 }}>Day</label>
-                      <select 
-                        className="select" 
-                        value={form.birth_day || ''} 
-                        onChange={e => updateField('birth_day', e.target.value ? Number(e.target.value) : null)}
-                        style={{ width: '100%', padding: '6px 10px', fontSize: 13 }}
-                      >
-                        <option value="">-- Day --</option>
-                        {Array.from({ length: 31 }, (_, i) => i + 1).map(d => (
-                          <option key={d} value={d}>{d}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                  <div style={{ fontSize: 11, color: '#64748B', marginTop: 6 }}>
-                    This populates the birthday lists & monthly celebrants roll while keeping dues calculations safe.
-                  </div>
+                <div style={{ fontSize: 12.5, color: '#64748B', marginTop: 3 }}>
+                  Used on your Digital Membership ID Card, Member Directory, and Official Testimonials.
                 </div>
-              )}
+                <button
+                  type="button"
+                  onClick={() => document.getElementById('photo-input')?.click()}
+                  style={{
+                    marginTop: 10,
+                    padding: '6px 12px',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    background: '#FFFFFF',
+                    color: '#10233F',
+                    border: '1px solid #CBD5E1',
+                    borderRadius: 8,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {uploading ? 'Uploading Photo…' : 'Change Portrait Photo'}
+                </button>
+              </div>
             </div>
-            <InputField label="Place of Birth" value={form.birth_town} onChange={(v: string) => updateField('birth_town', v)} />
-            <SelectField label="Birth Region" value={form.birth_region} options={regions} onChange={(v: string) => updateField('birth_region', v)} />
-            <InputField label="Nationality" value={form.nationality} onChange={(v: string) => updateField('nationality', v)} />
-            <InputField label="Home Town" value={form.home_town} onChange={(v: string) => updateField('home_town', v)} />
-            <SelectField label="Home Region" value={form.home_region} options={regions} onChange={(v: string) => updateField('home_region', v)} />
-            <InputField label="Phone" value={form.phone} onChange={(v: string) => updateField('phone', v)} />
-            <InputField label="Mobile" value={form.mobile} onChange={(v: string) => updateField('mobile', v)} />
-            <InputField label="Email" type="email" value={form.email} onChange={(v: string) => updateField('email', v)} />
-            <div className="input-group">
-              <label className="label">Residential Address</label>
-              <textarea className="textarea" value={form.residential_address || ''} onChange={e => updateField('residential_address', e.target.value)} rows={3} />
+
+            {/* Section 1: Identity & Birth */}
+            <div style={{ display: 'grid', gap: 14 }}>
+              <SectionHeading title="Personal & Birth Details" />
+              <div className="grid-cols-2">
+                <SelectField label="Title" value={form.title} options={TITLES} onChange={(v: string) => updateField('title', v)} />
+                <InputField label="Surname" value={form.surname} onChange={(v: string) => updateField('surname', v)} />
+                <InputField label="First Name" value={form.first_name} onChange={(v: string) => updateField('first_name', v)} />
+                <InputField label="Other Names" value={form.other_names} onChange={(v: string) => updateField('other_names', v)} />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <InputField
+                    label="Date of Birth"
+                    type="date"
+                    value={form.date_of_birth || ''}
+                    onChange={(v: string) => updateField('date_of_birth', v)}
+                  />
+                  {form.date_of_birth ? (
+                    <div style={{ fontSize: 12, color: '#16A34A', fontWeight: 600 }}>
+                      ✓ Birthday celebration auto-synced ({formatDisplayDate(form.date_of_birth)})
+                    </div>
+                  ) : (
+                    <div style={{ marginTop: 2, padding: 12, background: '#F8FAFC', borderRadius: 8, border: '1px solid #E2E8F0' }}>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: '#0F172A', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <span>🎂</span> Birth Year Unknown? Enter Celebration Month &amp; Day
+                      </div>
+                      <div style={{ display: 'flex', gap: 10 }}>
+                        <div style={{ flex: 2 }}>
+                          <label style={{ fontSize: 11, fontWeight: 600, color: '#64748B', display: 'block', marginBottom: 4 }}>Month</label>
+                          <select
+                            className="select"
+                            value={form.birth_month || ''}
+                            onChange={e => updateField('birth_month', e.target.value ? Number(e.target.value) : null)}
+                            style={{ width: '100%', padding: '6px 10px', fontSize: 13 }}
+                          >
+                            <option value="">-- Select Month --</option>
+                            {['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].map((m, idx) => (
+                              <option key={m} value={idx + 1}>{m}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div style={{ flex: 1 }}>
+                          <label style={{ fontSize: 11, fontWeight: 600, color: '#64748B', display: 'block', marginBottom: 4 }}>Day</label>
+                          <select
+                            className="select"
+                            value={form.birth_day || ''}
+                            onChange={e => updateField('birth_day', e.target.value ? Number(e.target.value) : null)}
+                            style={{ width: '100%', padding: '6px 10px', fontSize: 13 }}
+                          >
+                            <option value="">-- Day --</option>
+                            {Array.from({ length: 31 }, (_, i) => i + 1).map(d => (
+                              <option key={d} value={d}>{d}</option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                      <div style={{ fontSize: 11, color: '#64748B', marginTop: 6 }}>
+                        Populates monthly birthday lists while keeping dues calculations safe.
+                      </div>
+                    </div>
+                  )}
+                </div>
+                <InputField label="Place of Birth" value={form.birth_town} onChange={(v: string) => updateField('birth_town', v)} />
+                <SelectField label="Birth Region" value={form.birth_region} options={regions} onChange={(v: string) => updateField('birth_region', v)} />
+                <InputField label="Nationality" value={form.nationality} onChange={(v: string) => updateField('nationality', v)} />
+              </div>
+            </div>
+
+            {/* Section 2: Hometown & Origin */}
+            <div style={{ display: 'grid', gap: 14 }}>
+              <SectionHeading title="Hometown & Heritage" />
+              <div className="grid-cols-2">
+                <InputField label="Home Town" value={form.home_town} onChange={(v: string) => updateField('home_town', v)} />
+                <SelectField label="Home Region" value={form.home_region} options={regions} onChange={(v: string) => updateField('home_region', v)} />
+              </div>
+            </div>
+
+            {/* Section 3: Contact & Residence */}
+            <div style={{ display: 'grid', gap: 14 }}>
+              <SectionHeading title="Contact & Residence" />
+              <div className="grid-cols-2">
+                <InputField label="Phone" value={form.phone} onChange={(v: string) => updateField('phone', v)} />
+                <InputField label="Mobile" value={form.mobile} onChange={(v: string) => updateField('mobile', v)} />
+                <InputField label="Email" type="email" value={form.email} onChange={(v: string) => updateField('email', v)} />
+                <InputField label="Postal Address" value={form.postal_address} onChange={(v: string) => updateField('postal_address', v)} placeholder="e.g. P.O. Box..." />
+                <div className="input-group" style={{ gridColumn: '1 / -1' }}>
+                  <label className="label">Residential Address</label>
+                  <textarea
+                    className="textarea"
+                    value={form.residential_address || ''}
+                    onChange={e => updateField('residential_address', e.target.value)}
+                    rows={2}
+                    placeholder="Street, House/Digital Address (GhanaPost GPS), Suburb, City"
+                  />
+                </div>
+                <HomeLocationPicker
+                  latitude={form.home_latitude}
+                  longitude={form.home_longitude}
+                  addressText={form.residential_address}
+                  onChange={(lat, lng) => {
+                    updateField('home_latitude', lat);
+                    updateField('home_longitude', lng);
+                  }}
+                />
+              </div>
             </div>
           </div>
         )}
@@ -680,14 +758,70 @@ export default function MemberMainForm({ initialMember, mode, redirectTo }: Prop
           </div>
         )}
 
-        <div style={{ marginTop: 24, display: 'flex', gap: 16, alignItems: 'center' }}>
+        <div
+          style={{
+            marginTop: 28,
+            paddingTop: 18,
+            borderTop: '1px solid #E2E8F0',
+            display: 'flex',
+            gap: 14,
+            alignItems: 'center',
+            flexWrap: 'wrap',
+          }}
+        >
           <button type="submit" className="btn-primary" disabled={busy}>
-            {busy ? 'Saving...' : 'Save Profile'}
+            {busy ? 'Saving Profile…' : 'Save Profile'}
           </button>
-          {message && <span style={{ color: '#1f6f43', fontWeight: 600 }}>✓ {message}</span>}
-          {error && <span style={{ color: 'crimson', fontWeight: 600 }}>⚠ {error}</span>}
+          {message && (
+            <span
+              style={{
+                color: '#047857',
+                background: '#ECFDF5',
+                border: '1px solid #A7F3D0',
+                padding: '6px 12px',
+                borderRadius: 8,
+                fontSize: 13,
+                fontWeight: 600,
+              }}
+            >
+              ✓ {message}
+            </span>
+          )}
+          {error && (
+            <span
+              style={{
+                color: '#B91C1C',
+                background: '#FEF2F2',
+                border: '1px solid #FECACA',
+                padding: '6px 12px',
+                borderRadius: 8,
+                fontSize: 13,
+                fontWeight: 600,
+              }}
+            >
+              ⚠ {error}
+            </span>
+          )}
         </div>
       </form>
+    </div>
+  );
+}
+
+function SectionHeading({ title }: { title: string }) {
+  return (
+    <div
+      style={{
+        fontSize: 11,
+        fontWeight: 800,
+        textTransform: 'uppercase',
+        letterSpacing: 0.9,
+        color: '#64748B',
+        paddingBottom: 6,
+        borderBottom: '1px solid #E2E8F0',
+      }}
+    >
+      {title}
     </div>
   );
 }

@@ -195,7 +195,7 @@ export async function saveMember(form: any): Promise<Member> {
   const validColumns = [
     'user_id', 'photo_url', 'title', 'surname', 'first_name', 'other_names', 
     'date_of_birth', 'birth_month', 'birth_day', 'birth_town', 'birth_region', 'nationality', 
-    'home_town', 'home_region', 'residential_address', 'postal_address', 
+    'home_town', 'home_region', 'residential_address', 'home_latitude', 'home_longitude', 'postal_address', 
     'phone', 'mobile', 'email', 'fathers_name', 'mothers_name', 
     'marital_status', 'emp_status', 'occupation', 'workplace', 
     'job_status', 'work_address', 'uniform_positions', 'notes', 'date_joined',
@@ -208,7 +208,12 @@ export async function saveMember(form: any): Promise<Member> {
   const payload: any = {};
   validColumns.forEach(col => {
     if (form[col] !== undefined) {
-      payload[col] = (form[col] === '' || form[col] === undefined) ? null : form[col];
+      if (col === 'home_latitude' || col === 'home_longitude') {
+        const num = form[col] === '' || form[col] === null ? null : Number(form[col]);
+        payload[col] = num !== null && Number.isFinite(num) ? num : null;
+      } else {
+        payload[col] = (form[col] === '' || form[col] === undefined) ? null : form[col];
+      }
     }
   });
 
@@ -235,11 +240,18 @@ export async function saveMember(form: any): Promise<Member> {
   if (form.id) {
     const { data, error } = await supabase.from('members').update(payload).eq('id', form.id).select().single();
     if (error) {
-      // Fallback if birth_month/birth_day columns are not yet applied to the remote schema
-      if (error.message?.includes('birth_month') || error.message?.includes('birth_day')) {
+      // Fallback if optional schema columns (birth_month/birth_day or home_latitude/home_longitude) are not yet applied remotely
+      const msg = String(error.message || '');
+      if (msg.includes('birth_month') || msg.includes('birth_day') || msg.includes('home_latitude') || msg.includes('home_longitude')) {
         const fallbackPayload = { ...payload };
-        delete fallbackPayload.birth_month;
-        delete fallbackPayload.birth_day;
+        if (msg.includes('birth_month') || msg.includes('birth_day')) {
+          delete fallbackPayload.birth_month;
+          delete fallbackPayload.birth_day;
+        }
+        if (msg.includes('home_latitude') || msg.includes('home_longitude')) {
+          delete fallbackPayload.home_latitude;
+          delete fallbackPayload.home_longitude;
+        }
         const { data: retryData, error: retryError } = await supabase.from('members').update(fallbackPayload).eq('id', form.id).select().single();
         if (retryError) throw retryError;
         return retryData;
@@ -251,10 +263,17 @@ export async function saveMember(form: any): Promise<Member> {
     if (!payload.commandery_id) payload.commandery_id = 'b31c4884-9518-4fdf-bc55-98e3425189cc';
     const { data, error } = await supabase.from('members').insert(payload).select().single();
     if (error) {
-      if (error.message?.includes('birth_month') || error.message?.includes('birth_day')) {
+      const msg = String(error.message || '');
+      if (msg.includes('birth_month') || msg.includes('birth_day') || msg.includes('home_latitude') || msg.includes('home_longitude')) {
         const fallbackPayload = { ...payload };
-        delete fallbackPayload.birth_month;
-        delete fallbackPayload.birth_day;
+        if (msg.includes('birth_month') || msg.includes('birth_day')) {
+          delete fallbackPayload.birth_month;
+          delete fallbackPayload.birth_day;
+        }
+        if (msg.includes('home_latitude') || msg.includes('home_longitude')) {
+          delete fallbackPayload.home_latitude;
+          delete fallbackPayload.home_longitude;
+        }
         const { data: retryData, error: retryError } = await supabase.from('members').insert(fallbackPayload).select().single();
         if (retryError) throw retryError;
         return retryData;
