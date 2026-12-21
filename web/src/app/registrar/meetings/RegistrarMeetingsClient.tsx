@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { createMeeting, updateMeeting, checkInMember, getAbsenceRequests, reviewAbsenceRequest, getAttendanceReport, registrarGrantExcuse, deleteMeeting, rejectCheckIn } from '@/services/attendanceService';
 import { formatDisplayDate, formatDisplayTime, formatDisplayDateTime, KSJI_MEETING_LOCATION, KSJI_VENUE_PRESETS, getMatchingVenuePreset, hasMistypedAccraLongitude, MeetingCategory, MEETING_CATEGORIES, getMeetingCategory, getMeetingCategoryConfig, EVENT_TEMPLATE_PRESETS } from '@/lib/utils/ksji-logic';
 import MeetingNoticeModal from '@/components/meetings/MeetingNoticeModal';
+import { normalizePositionTitle } from '@/types/officers';
 
 interface Props {
   profile: any;
@@ -35,15 +36,64 @@ export default function RegistrarMeetingsClient({
   const [rosterSortOrder, setRosterSortOrder] = useState<'status_priority' | 'name' | 'checkin_time'>('status_priority');
   const [noticeInitialTarget, setNoticeInitialTarget] = useState<'all_active' | 'unconfirmed_only'>('all_active');
 
-  // Mandatory Officers Roll & Quorum Monitor logic (Strictly Local Commandery Officers)
+  // Mandatory Officers Roll & Quorum Monitor logic (Strictly Substantive Local Commandery Officers)
+  const isSubstantiveLocalRole = (t: string) =>
+    !t.includes('assistant') &&
+    !t.includes('asst') &&
+    !t.includes('past') &&
+    !t.includes('former') &&
+    !t.includes('grand');
+
   const MANDATORY_OFFICER_ROLES = [
-    { title: 'Worthy President', short: 'President', icon: '👑', match: (t: string) => (t === 'worthy president' || t === 'president') && !t.includes('past') && !t.includes('grand') },
-    { title: '1st Vice President', short: '1st VP', icon: '🎖️', match: (t: string) => (t.includes('1st vice') || t.includes('first vice')) && !t.includes('commander') && !t.includes('grand') },
-    { title: '2nd Vice President', short: '2nd VP', icon: '🎖️', match: (t: string) => (t.includes('2nd vice') || t.includes('second vice')) && !t.includes('commander') && !t.includes('grand') },
-    { title: 'Commander', short: 'Captain', icon: '⚔️', match: (t: string) => (t.includes('commander') || t.includes('captain')) && !t.includes('vice') && !t.includes('grand') },
-    { title: 'Recording Secretary', short: 'Rec Sec', icon: '📝', match: (t: string) => (t.includes('recording') || (t.includes('secretary') && !t.includes('financial'))) && !t.includes('grand') },
-    { title: 'Financial Secretary', short: 'Fin Sec', icon: '💰', match: (t: string) => t.includes('financial') && !t.includes('grand') },
-    { title: 'Treasurer', short: 'Treasurer', icon: '🪙', match: (t: string) => t.includes('treasurer') && !t.includes('grand') },
+    {
+      title: 'Worthy President',
+      short: 'President',
+      icon: '👑',
+      canonicalTitle: 'Worthy President',
+      match: (t: string) => isSubstantiveLocalRole(t) && (t === 'worthy president' || t === 'president'),
+    },
+    {
+      title: '1st Vice President',
+      short: '1st VP',
+      icon: '🎖️',
+      canonicalTitle: '1st Vice President',
+      match: (t: string) => isSubstantiveLocalRole(t) && (t.includes('1st vice') || t.includes('first vice')) && !t.includes('commander'),
+    },
+    {
+      title: '2nd Vice President',
+      short: '2nd VP',
+      icon: '🎖️',
+      canonicalTitle: '2nd Vice President',
+      match: (t: string) => isSubstantiveLocalRole(t) && (t.includes('2nd vice') || t.includes('second vice')) && !t.includes('commander'),
+    },
+    {
+      title: 'Commander',
+      short: 'Captain',
+      icon: '⚔️',
+      canonicalTitle: 'Commander',
+      match: (t: string) => isSubstantiveLocalRole(t) && (t.includes('commander') || t.includes('captain')) && !t.includes('vice'),
+    },
+    {
+      title: 'Recording Secretary',
+      short: 'Rec Sec',
+      icon: '📝',
+      canonicalTitle: 'Recording & Corresponding Secretary',
+      match: (t: string) => isSubstantiveLocalRole(t) && (t.includes('recording') || (t.includes('secretary') && !t.includes('financial'))),
+    },
+    {
+      title: 'Financial Secretary',
+      short: 'Fin Sec',
+      icon: '💰',
+      canonicalTitle: 'Financial Secretary',
+      match: (t: string) => isSubstantiveLocalRole(t) && t.includes('financial'),
+    },
+    {
+      title: 'Treasurer',
+      short: 'Treasurer',
+      icon: '🪙',
+      canonicalTitle: 'Treasurer',
+      match: (t: string) => isSubstantiveLocalRole(t) && t.includes('treasurer'),
+    },
   ];
 
   const isPosActiveForMeeting = (p: any) => {
@@ -58,7 +108,10 @@ export default function RegistrarMeetingsClient({
   };
 
   const officerList = MANDATORY_OFFICER_ROLES.map((role) => {
-    const pos = (positions || []).find((p: any) => isPosActiveForMeeting(p) && role.match(String(p.position_title || '').toLowerCase().trim()));
+    const activeLocal = (positions || []).filter((p: any) => isPosActiveForMeeting(p));
+    const pos =
+      activeLocal.find((p: any) => normalizePositionTitle(p.position_title || '') === role.canonicalTitle) ||
+      activeLocal.find((p: any) => role.match(String(p.position_title || '').toLowerCase().trim()));
     const member = pos ? members.find((m: any) => m.id === pos.member_id) : null;
     const att = pos ? attendanceReport.find((a: any) => a.id === pos.member_id || a.member_id === pos.member_id) : null;
 
@@ -68,16 +121,50 @@ export default function RegistrarMeetingsClient({
       else if (att.status === 'Excused' || att.status === 'Excuse Pending') status = 'Excused';
     }
 
+    let resolvedShort = role.short;
+    let resolvedMemberName = member ? `${member.title || 'Bro.'} ${member.first_name || ''} ${member.surname || ''}`.trim() : null;
+    let resolvedMemberId = pos?.member_id;
+    let resolvedCheckIn = att?.checkInTime || null;
+    let resolvedExcuse = att?.excuseReason || null;
+    let resolvedMethod = att?.status || null;
+    let actingNote: string | null = null;
+
+    // If Recording Secretary is not present, Assistant Recording Secretary acts and suffices for quorum
+    if (role.title === 'Recording Secretary' && status !== 'Present') {
+      const asstPos = activeLocal.find((p: any) => {
+        const canonical = normalizePositionTitle(p.position_title || '');
+        if (canonical === 'Assistant Recording Secretary') return true;
+        const lower = String(p.position_title || '').toLowerCase().trim();
+        return (lower.includes('assistant') || lower.includes('asst')) && lower.includes('secretar') && !lower.includes('financial') && !lower.includes('grand');
+      });
+      if (asstPos) {
+        const asstAtt = attendanceReport.find((a: any) => a.id === asstPos.member_id || a.member_id === asstPos.member_id);
+        if (asstAtt && asstAtt.status?.startsWith('Present')) {
+          const asstMember = members.find((m: any) => m.id === asstPos.member_id);
+          const substantiveName = resolvedMemberName;
+          status = 'Present';
+          resolvedShort = 'Rec Sec (Acting)';
+          resolvedMemberName = asstMember ? `${asstMember.title || 'Bro.'} ${asstMember.first_name || ''} ${asstMember.surname || ''}`.trim() : null;
+          resolvedMemberId = asstPos.member_id;
+          resolvedCheckIn = asstAtt.checkInTime || null;
+          resolvedExcuse = null;
+          resolvedMethod = asstAtt.status || null;
+          actingNote = substantiveName ? `Asst. Sec acting for ${substantiveName}` : 'Asst. Sec acting for Secretary';
+        }
+      }
+    }
+
     return {
       role: role.title,
-      short: role.short,
+      short: resolvedShort,
       icon: role.icon,
-      memberName: member ? `${member.title || 'Bro.'} ${member.first_name || ''} ${member.surname || ''}`.trim() : null,
-      memberId: pos?.member_id,
+      memberName: resolvedMemberName,
+      memberId: resolvedMemberId,
       status,
-      checkInTime: att?.checkInTime || null,
-      excuseReason: att?.excuseReason || null,
-      method: att?.status || null,
+      checkInTime: resolvedCheckIn,
+      excuseReason: resolvedExcuse,
+      method: resolvedMethod,
+      actingNote,
     };
   });
 
@@ -86,9 +173,9 @@ export default function RegistrarMeetingsClient({
 
   // Board of Trustees (Elected Commandery Trustees)
   const TRUSTEE_ROLES = [
-    { title: '1st Trustee', short: '1st Trustee', icon: '📜', match: (t: string) => t.includes('1st trustee') || t.includes('first trustee') },
-    { title: '2nd Trustee', short: '2nd Trustee', icon: '📜', match: (t: string) => t.includes('2nd trustee') || t.includes('second trustee') },
-    { title: '3rd Trustee', short: '3rd Trustee', icon: '📜', match: (t: string) => t.includes('3rd trustee') || t.includes('third trustee') },
+    { title: '1st Trustee', short: '1st Trustee', icon: '📜', match: (t: string) => isSubstantiveLocalRole(t) && (t.includes('1st trustee') || t.includes('first trustee')) },
+    { title: '2nd Trustee', short: '2nd Trustee', icon: '📜', match: (t: string) => isSubstantiveLocalRole(t) && (t.includes('2nd trustee') || t.includes('second trustee')) },
+    { title: '3rd Trustee', short: '3rd Trustee', icon: '📜', match: (t: string) => isSubstantiveLocalRole(t) && (t.includes('3rd trustee') || t.includes('third trustee')) },
   ];
 
   const trusteeList = TRUSTEE_ROLES.map((role) => {
@@ -1388,6 +1475,11 @@ export default function RegistrarMeetingsClient({
                       {off.checkInTime && (
                         <div style={{ fontSize: 10, color: '#86efac', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           ⏱️ {new Date(off.checkInTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </div>
+                      )}
+                      {off.actingNote && (
+                        <div style={{ fontSize: 9.5, color: '#fef08a', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={off.actingNote}>
+                          ⚖️ {off.actingNote}
                         </div>
                       )}
                       {off.excuseReason && (
