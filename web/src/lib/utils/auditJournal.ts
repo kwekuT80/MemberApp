@@ -15,6 +15,12 @@ export interface SafeAuditEntry {
   previousDetails: AuditDetailField[];
   recordedDetails: AuditDetailField[];
   reason: string | null;
+  rateRevertData?: {
+    year: number;
+    regularRate: number;
+    socialRate: number;
+    studentRate: number;
+  } | null;
 }
 
 const fmtCurrency = (val: number) =>
@@ -86,6 +92,16 @@ function extractSafeFields(obj: any): AuditDetailField[] {
 
   const fields: AuditDetailField[] = [];
 
+  if (obj.status) fields.push({ label: 'Status', value: String(obj.status) });
+  if (obj.regular_rate !== undefined && obj.regular_rate !== null) {
+    fields.push({ label: 'Regular Rate', value: fmtCurrency(Number(obj.regular_rate)) });
+  }
+  if (obj.social_rate !== undefined && obj.social_rate !== null) {
+    fields.push({ label: 'Social Rate', value: fmtCurrency(Number(obj.social_rate)) });
+  }
+  if (obj.student_rate !== undefined && obj.student_rate !== null) {
+    fields.push({ label: 'Student Rate', value: fmtCurrency(Number(obj.student_rate)) });
+  }
   if (obj.category_name) fields.push({ label: 'Category', value: String(obj.category_name) });
   if (obj.source_fund) fields.push({ label: 'Source Fund', value: String(obj.source_fund) });
   if (obj.amount !== undefined && obj.amount !== null) fields.push({ label: 'Amount', value: fmtCurrency(Number(obj.amount)) });
@@ -184,12 +200,34 @@ export function buildSafeAuditEntry(params: {
 
   const previousDetails = extractSafeFields(oldVal);
   const recordedDetails = extractSafeFields(newVal);
-  const reason = (newVal?.reason && String(newVal.reason).trim()) || null;
+  const reason =
+    (newVal?.reason && String(newVal.reason).trim()) ||
+    (newVal?.change_reason && String(newVal.change_reason).trim()) ||
+    null;
+
+  let rateRevertData: SafeAuditEntry['rateRevertData'] = null;
+  if (
+    row.action === 'rate_change' &&
+    oldVal &&
+    typeof oldVal.regular_rate === 'number' &&
+    typeof oldVal.social_rate === 'number' &&
+    typeof oldVal.student_rate === 'number'
+  ) {
+    const yr = Number(oldVal.year ?? newVal?.year);
+    if (yr >= 1990) {
+      rateRevertData = {
+        year: yr,
+        regularRate: Number(oldVal.regular_rate),
+        socialRate: Number(oldVal.social_rate),
+        studentRate: Number(oldVal.student_rate),
+      };
+    }
+  }
 
   // Build concise single-line summary for CSV, Print, and row display
   const summaryParts: string[] = [];
   const primaryList = recordedDetails.length > 0 ? recordedDetails : previousDetails;
-  for (const item of primaryList.slice(0, 3)) {
+  for (const item of primaryList.slice(0, 4)) {
     summaryParts.push(`${item.label}: ${item.value}`);
   }
   if (reason) summaryParts.push(`Reason: ${reason}`);
@@ -204,5 +242,6 @@ export function buildSafeAuditEntry(params: {
     previousDetails,
     recordedDetails,
     reason,
+    rateRevertData,
   };
 }

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { getAuditLog, type AuditAction } from '@/services/auditService';
+import { revertAnnualRates } from '@/services/financialService';
 import type { SafeAuditEntry } from '@/lib/utils/auditJournal';
 import { createClient } from '@/lib/supabase/client';
 import { formatDisplayDate } from '@/lib/utils/ksji-logic';
@@ -31,6 +32,37 @@ export default function AuditLogClient() {
   const [filterMemberId, setFilterMemberId] = useState('');
   const [members, setMembers] = useState<any[]>([]);
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
+  const [revertingKey, setRevertingKey] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  async function handleRevertRate(entry: SafeAuditEntry) {
+    if (!entry.rateRevertData) return;
+    const { year, regularRate, socialRate, studentRate } = entry.rateRevertData;
+    const ok = window.confirm(
+      `Revert ${year} membership rates back to:\n• Regular: GH₵ ${regularRate.toFixed(2)}\n• Social: GH₵ ${socialRate.toFixed(2)}\n• Student: GH₵ ${studentRate.toFixed(2)}\n\nThis will record a new reversal entry in the audit trail.`
+    );
+    if (!ok) return;
+
+    setRevertingKey(entry.key);
+    setStatusMessage(null);
+    try {
+      const res = await revertAnnualRates({
+        year,
+        regularRate,
+        socialRate,
+        studentRate,
+        originalChangedAt: entry.changedAt,
+      });
+      if (!res.success) {
+        alert(res.error || 'Failed to revert rates.');
+      } else {
+        setStatusMessage(`Reverted ${year} membership rates to GH₵ ${regularRate} / GH₵ ${socialRate} / GH₵ ${studentRate} and logged reversal.`);
+        await loadData();
+      }
+    } finally {
+      setRevertingKey(null);
+    }
+  }
 
   useEffect(() => {
     loadData();
@@ -186,6 +218,11 @@ export default function AuditLogClient() {
   return (
     <div className="max-w-6xl mx-auto space-y-4">
       {/* Filters */}
+      {statusMessage && (
+        <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl px-4 py-3 text-sm font-medium">
+          ✓ {statusMessage}
+        </div>
+      )}
       <div className="bg-white rounded-xl shadow-sm border p-4 flex flex-wrap gap-3 items-center">
         <label className="text-sm font-medium text-gray-700">
           Action Type
@@ -336,6 +373,24 @@ export default function AuditLogClient() {
                               </div>
                             )}
                           </div>
+                          {entry.reason && (
+                            <div className="mt-3 text-xs text-slate-700 bg-white border border-slate-200 rounded-lg px-3 py-2">
+                              <strong>Reason:</strong> {entry.reason}
+                            </div>
+                          )}
+                          {entry.action === 'rate_change' && entry.rateRevertData && (
+                            <div className="mt-3 flex justify-end">
+                              <button
+                                onClick={() => handleRevertRate(entry)}
+                                disabled={revertingKey === entry.key}
+                                className="px-3 py-1.5 rounded-md border border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100 text-xs font-semibold cursor-pointer"
+                              >
+                                {revertingKey === entry.key
+                                  ? 'Reverting...'
+                                  : `↩️ Revert ${entry.rateRevertData.year} Rates to Previous Values`}
+                              </button>
+                            </div>
+                          )}
                         </td>
                       </tr>
                     )}

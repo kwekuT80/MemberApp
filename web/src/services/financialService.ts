@@ -1,8 +1,23 @@
 'use server';
+import { revalidatePath } from 'next/cache';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
-import { logFinancialChange, type AuditAction, type EntityType } from './auditService';
+import { logFinancialChange, getRateAuditLogForYear, type AuditAction, type EntityType } from './auditService';
 import { fetchAllPaginated } from '@/lib/supabase/pagination';
 import { isSystemMember } from '@/lib/utils/ksji-logic';
+import { getCurrentProfile } from '@/lib/auth/getCurrentProfile';
+
+function rateEntityUuid(year: number): string {
+  const padded = String(Math.max(0, Math.min(9999, Math.trunc(year)))).padStart(4, '0');
+  return `00000000-0000-4000-8000-00000000${padded}`;
+}
+
+async function assertFinancialOfficer() {
+  const { user, profile } = await getCurrentProfile();
+  if (!user || !['financial_registrar', 'super_admin'].includes(profile?.role || '')) {
+    return null;
+  }
+  return { user, profile };
+}
 
 function getPaymentFields(payment: any) {
   return { amount: payment.amount, month: payment.month, assessment_year: payment.assessment_year };
@@ -25,8 +40,8 @@ function getAssessmentFields(assessment: any) {
 // ─── Rate Management ───────────────────────────────────────────────────────
 
 export async function getAnnualRates(year: number) {
-  const supabase = await createClient();
-  const { data, error } = await supabase
+  const admin = await createAdminClient();
+  const { data, error } = await admin
     .from('annual_assessment_rates')
     .select('*')
     .eq('year', year)
@@ -40,41 +55,229 @@ export async function saveAnnualRates(rates: {
   regular_rate: number;
   social_rate: number;
   student_rate: number;
+  change_reason?: string;
 }) {
-  const supabase = await createClient();
+  const auth = await assertFinancialOfficer();
+  if (!auth) {
+    return { success: false, error: 'Unauthorized: Financial Registrar or Super Admin access required.' };
+  }
 
-  // Get existing rates for diff comparison (audit log)
-  const { data: existing } = await supabase
+  const year = Number(rates.year);
+  const regularRate = Number(rates.regular_rate);
+  const socialRate = Number(rates.social_rate);
+  const studentRate = Number(rates.student_rate);
+
+  if (!Number.isInteger(year) || year < 1990 || year > 2100) {
+    return { success: false, error: 'Invalid assessment year.' };
+  }
+  if ([regularRate, socialRate, studentRate].some(v => Number.isNaN(v) || v < 0)) {
+    return { success: false, error: 'All membership rates must be valid non-negative numbers.' };
+  }
+
+  const admin = await createAdminClient();
+  const { data: existing, error: fetchErr } = await admin
     .from('annual_assessment_rates')
     .select('*')
-    .eq('year', rates.year)
+    .eq('year', year)
     .maybeSingle();
+  if (fetchErr) return { success: false, error: fetchErr.message };
 
-  const result = await supabase
-    .from('annual_assessment_rates')
-    .upsert(rates, { onConflict: 'year' })
-    .select()
-    .single();
-  if (result.error) throw result.error;
-
-  // Log rate changes for audit trail
   if (existing) {
-    const oldFields = getRateFields(existing);
-    const newFields = getRateFields(rates);
-    const hasAnyChange = Object.keys(oldFields).some(k => (oldFields as any)[k] !== (newFields as any)[k]);
-
-    if (hasAnyChange) {
-      await logFinancialChange({
-        action: 'rate_change',
-        entityType: 'rate',
-        entityId: existing.id,
-        oldValues: oldFields,
-        newValues: newFields,
-      });
+    const unchanged =
+      Number(existing.regular_rate) === regularRate &&
+      Number(existing.social_rate) === socialRate &&
+      Number(existing.student_rate) === studentRate;
+    if (unchanged) {
+      return { success: true, unchanged: true, data: existing };
     }
   }
 
-  return result.data;
+  const nowIso = new Date().toISOString();
+  const reason =
+    (rates.change_reason && rates.change_reason.trim()) ||
+    (existing ? 'Rate amendment by Financial Officer' : `Initial ${year} rate configuration`);
+
+  const upsertPayload = {
+    year,
+    regular_rate: regularRate,
+    social_rate: socialRate,
+    student_rate: studentRate,
+    effective_from: nowIso,
+    created_by: auth.user.id,
+    change_reason: reason,
+    active: true,
+  };
+
+  const result = await admin
+    .from('annual_assessment_rates')
+    .upsert(upsertPayload, { onConflict: 'year' })
+    .select()
+    .single();
+  if (result.error) return { success: false, error: result.error.message };
+
+  const oldValues = existing
+    ? {
+        year,
+        regular_rate: Number(existing.regular_rate),
+        social_rate: Number(existing.social_rate),
+        student_rate: Number(existing.student_rate),
+        change_reason: existing.change_reason || null,
+      }
+    : {
+        year,
+        status: 'Not Previously Configured',
+      };
+
+  const newValues = {
+    year,
+    regular_rate: regularRate,
+    social_rate: socialRate,
+    student_rate: studentRate,
+    reason,
+  };
+
+  const { error: auditErr } = await admin.from('financial_audit_log').insert({
+    action: 'rate_change',
+    entity_type: 'rate',
+    entity_id: rateEntityUuid(year),
+    member_id: null,
+    old_values: oldValues,
+    new_values: newValues,
+    changed_by: auth.user.id,
+    changed_at: nowIso,
+  });
+  if (auditErr) {
+    console.error('Rate audit log insert failed:', auditErr);
+    return { success: false, error: `Rates saved, but audit logging failed: ${auditErr.message}` };
+  }
+
+  revalidatePath('/registrar/financials/rates');
+  revalidatePath('/registrar/financials/rates/history');
+  revalidatePath('/registrar/financials/audit');
+
+  return { success: true, unchanged: false, data: result.data };
+}
+
+export async function revertAnnualRates(params: {
+  year: number;
+  regularRate: number;
+  socialRate: number;
+  studentRate: number;
+  originalChangedAt?: string;
+  reason?: string;
+}) {
+  const auth = await assertFinancialOfficer();
+  if (!auth) {
+    return { success: false, error: 'Unauthorized: Financial Registrar or Super Admin access required.' };
+  }
+
+  const year = Number(params.year);
+  const regularRate = Number(params.regularRate);
+  const socialRate = Number(params.socialRate);
+  const studentRate = Number(params.studentRate);
+  if ([regularRate, socialRate, studentRate].some(v => Number.isNaN(v) || v < 0)) {
+    return { success: false, error: 'Invalid rollback rate values.' };
+  }
+
+  const admin = await createAdminClient();
+  const { data: current } = await admin
+    .from('annual_assessment_rates')
+    .select('*')
+    .eq('year', year)
+    .maybeSingle();
+
+  if (
+    current &&
+    Number(current.regular_rate) === regularRate &&
+    Number(current.social_rate) === socialRate &&
+    Number(current.student_rate) === studentRate
+  ) {
+    return { success: false, error: `The ${year} rates are already set to these values.` };
+  }
+
+  const nowIso = new Date().toISOString();
+  const refDate = params.originalChangedAt
+    ? new Date(params.originalChangedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+    : 'audit record';
+  const revertReason =
+    (params.reason && params.reason.trim()) || `Reversal of ${year} rate amendment (${refDate})`;
+
+  const result = await admin
+    .from('annual_assessment_rates')
+    .upsert(
+      {
+        year,
+        regular_rate: regularRate,
+        social_rate: socialRate,
+        student_rate: studentRate,
+        effective_from: nowIso,
+        created_by: auth.user.id,
+        change_reason: revertReason,
+        active: true,
+      },
+      { onConflict: 'year' }
+    )
+    .select()
+    .single();
+
+  if (result.error) return { success: false, error: result.error.message };
+
+  const oldValues = current
+    ? {
+        year,
+        regular_rate: Number(current.regular_rate),
+        social_rate: Number(current.social_rate),
+        student_rate: Number(current.student_rate),
+        change_reason: current.change_reason || null,
+      }
+    : { year, status: 'Not Previously Configured' };
+
+  const { error: auditErr } = await admin.from('financial_audit_log').insert({
+    action: 'rate_change',
+    entity_type: 'rate',
+    entity_id: rateEntityUuid(year),
+    member_id: null,
+    old_values: oldValues,
+    new_values: {
+      year,
+      regular_rate: regularRate,
+      social_rate: socialRate,
+      student_rate: studentRate,
+      reason: revertReason,
+    },
+    changed_by: auth.user.id,
+    changed_at: nowIso,
+  });
+
+  if (auditErr) {
+    return { success: false, error: `Reverted rates, but failed to record reversal audit log: ${auditErr.message}` };
+  }
+
+  revalidatePath('/registrar/financials/rates');
+  revalidatePath('/registrar/financials/rates/history');
+  revalidatePath('/registrar/financials/audit');
+
+  return { success: true, data: result.data };
+}
+
+export async function getRateYearBundle(year: number) {
+  const auth = await assertFinancialOfficer();
+  if (!auth) {
+    return { success: false as const, error: 'Unauthorized' };
+  }
+
+  const [rates, assessments, rateAuditLogs] = await Promise.all([
+    getAnnualRates(year),
+    getAssessmentsForYear(year),
+    getRateAuditLogForYear(year),
+  ]);
+
+  return {
+    success: true as const,
+    rates,
+    assessments,
+    rateAuditLogs,
+  };
 }
 
 // ─── Age Discount Logic ────────────────────────────────────────────────────

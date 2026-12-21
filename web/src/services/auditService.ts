@@ -1,6 +1,7 @@
 'use server';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { buildSafeAuditEntry, resolveOfficerMaps, type SafeAuditEntry } from '@/lib/utils/auditJournal';
+import { getCurrentProfile } from '@/lib/auth/getCurrentProfile';
 
 export type AuditAction = 'payment_amount_change' | 'rate_change' | 'assessment_edit' | 'payment_delete' | 'payment_reclassify_to_dues' | 'payment_reclassify_to_welfare';
 export type EntityType = 'payment' | 'rate' | 'assessment';
@@ -42,9 +43,14 @@ export async function getAuditLog(filters?: {
   endDate?: string;
   limit?: number;
 }) {
-  const supabase = await createClient();
+  const { user, profile } = await getCurrentProfile();
+  if (!user || !['registrar', 'financial_registrar', 'super_admin'].includes(profile?.role || '')) {
+    throw new Error('Unauthorized');
+  }
 
-  let query = supabase
+  const admin = await createAdminClient();
+
+  let query = admin
     .from('financial_audit_log')
     .select(`
       action,
@@ -76,15 +82,20 @@ export async function getAuditLog(filters?: {
   const rows = data || [];
 
   const { nameByUserId, nameByEmail } = await resolveOfficerMaps(
-    supabase,
+    admin,
     rows.map((r: any) => r.changed_by)
   );
 
   return rows.map((row: any, idx: number): SafeAuditEntry => {
     const m = Array.isArray(row.members) ? row.members[0] : row.members;
-    const targetMember = m
+    let targetMember = m
       ? `${m.title ? m.title + ' ' : ''}${m.first_name || ''} ${m.surname || ''}`.replace(/\s+/g, ' ').trim()
       : '—';
+
+    if (targetMember === '—' && row.entity_type === 'rate') {
+      const yr = row.new_values?.year ?? row.old_values?.year;
+      targetMember = yr ? `${yr} Membership Rates` : 'Annual Membership Rates';
+    }
 
     return buildSafeAuditEntry({
       row,
@@ -94,4 +105,15 @@ export async function getAuditLog(filters?: {
       nameByEmail,
     });
   });
+}
+
+export async function getRateAuditLogForYear(year: number): Promise<SafeAuditEntry[]> {
+  const entries = await getAuditLog({ action: 'rate_change', limit: 200 });
+  return entries.filter(
+    e =>
+      e.targetMember === `${year} Membership Rates` ||
+      e.rateRevertData?.year === year ||
+      e.recordedDetails.some(d => d.label === 'Year' && d.value === String(year)) ||
+      e.previousDetails.some(d => d.label === 'Year' && d.value === String(year))
+  );
 }
