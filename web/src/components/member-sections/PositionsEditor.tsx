@@ -1,9 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { savePositions } from '@/services/positionsService';
 import { PositionRecord } from '@/types/position';
-
+import {
+  formatDisplayDate,
+  isPositionActive,
+  isPositionConcluded,
+} from '@/lib/utils/ksji-logic';
 
 const toInputDate = (value?: string | null) => {
   if (!value) return '';
@@ -30,7 +34,7 @@ const HIERARCHY_LEVELS = [
   'Supreme Subordinate Commandery',
   'Supreme Commandery',
   'Chevaliers (4th Degree)',
-  'Nobles Temple'
+  'Nobles Temple',
 ];
 
 const RANK_OPTIONS = [
@@ -165,21 +169,67 @@ const POSITION_DATA: Record<string, string[]> = {
   ],
 };
 
-export default function PositionsEditor({ memberId, initialPositions }: { memberId: string; initialPositions: any[] }) {
-  const [positions, setPositions] = useState<PositionRecord[]>(initialPositions.length ? initialPositions.map((p) => ({ ...p, date_from: toInputDate(p.date_from), date_to: toInputDate(p.date_to) })) : []);
+function formatTenureRange(from?: string | null, to?: string | null): string {
+  if (!from && !to) return 'Dates not recorded';
+  const startLabel = from ? formatDisplayDate(from) : 'Start date unknown';
+  const endLabel = to ? formatDisplayDate(to) : 'Present';
+  return `${startLabel} – ${endLabel}`;
+}
+
+export default function PositionsEditor({
+  memberId,
+  initialPositions,
+}: {
+  memberId: string;
+  initialPositions: any[];
+}) {
+  const normalizeInitial = () =>
+    initialPositions.length
+      ? initialPositions.map((p) => ({
+          ...p,
+          date_from: toInputDate(p.date_from),
+          date_to: toInputDate(p.date_to),
+        }))
+      : [];
+
+  const [positions, setPositions] = useState<PositionRecord[]>(normalizeInitial);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(false);
 
+  const sortedViewPositions = useMemo(() => {
+    return [...positions].sort((a, b) => {
+      const aActive = isPositionActive(a);
+      const bActive = isPositionActive(b);
+      if (aActive && !bActive) return -1;
+      if (!aActive && bActive) return 1;
+
+      const aDated = Boolean(a.date_from || a.date_to);
+      const bDated = Boolean(b.date_from || b.date_to);
+      if (aDated && !bDated) return -1;
+      if (!aDated && bDated) return 1;
+
+      return String(b.date_from || '').localeCompare(String(a.date_from || ''));
+    });
+  }, [positions]);
+
+  const activeCount = useMemo(
+    () => positions.filter((p) => isPositionActive(p)).length,
+    [positions]
+  );
+
   function update(index: number, key: string, value: string) {
-    setPositions((items) => items.map((item, i) => (i === index ? { ...item, [key]: value } : item)));
+    setPositions((items) =>
+      items.map((item, i) => (i === index ? { ...item, [key]: value } : item))
+    );
   }
 
   async function handleSave() {
     setBusy(true);
     setError(null);
     setMessage(null);
+
     const existingIds = initialPositions.filter((p) => p.id).map((p) => p.id) as string[];
     const currentIds = positions.filter((p) => p.id).map((p) => p.id) as string[];
     const toDelete = existingIds.filter((id) => !currentIds.includes(id));
@@ -189,7 +239,7 @@ export default function PositionsEditor({ memberId, initialPositions }: { member
       date_from: fromInputDate(p.date_from),
       date_to: fromInputDate(p.date_to),
       level: p.level || 'Local',
-      rank: p.rank || null
+      rank: p.rank || null,
     }));
 
     const result = await savePositions(memberId, formattedPositions, toDelete);
@@ -207,101 +257,387 @@ export default function PositionsEditor({ memberId, initialPositions }: { member
 
   return (
     <div style={cardStyle}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h2 style={{ margin: 0 }}>Positions</h2>
-        {!isEditing ? (
-          <button type='button' onClick={() => setIsEditing(true)} style={secondaryButton}>✏️ Edit Records</button>
-        ) : (
-          <button type='button' onClick={() => setPositions((items) => [...items, { position_title: '', date_from: '', date_to: '', level: 'Local', rank: '' }])} style={secondaryButton}>+ Add position</button>
-        )}
+      {/* Clean Header */}
+      <div style={headerRowStyle}>
+        <div>
+          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#0F172A' }}>
+            Leadership &amp; Offices Held
+          </h2>
+          <p style={{ margin: '4px 0 0', fontSize: 13, color: '#64748B' }}>
+            {positions.length === 0
+              ? 'Record appointments and elected offices across all Commandery levels.'
+              : `${positions.length} ${positions.length === 1 ? 'office' : 'offices'} on record${
+                  activeCount > 0 ? ` • ${activeCount} currently active` : ''
+                }`}
+          </p>
+        </div>
+
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          {!isEditing ? (
+            <button type="button" onClick={() => setIsEditing(true)} style={secondaryButton}>
+              ✏️ Edit Records
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() =>
+                setPositions((items) => [
+                  ...items,
+                  { position_title: '', date_from: '', date_to: '', level: 'Local', rank: '' },
+                ])
+              }
+              style={secondaryButton}
+            >
+              + Add Position
+            </button>
+          )}
+        </div>
       </div>
 
-      {!isEditing && positions.length === 0 && (
-        <div style={{ padding: 20, textAlign: 'center', color: '#64748b' }}>No position records found.</div>
+      {/* Minimalist View Mode */}
+      {!isEditing && (
+        <>
+          {sortedViewPositions.length === 0 ? (
+            <div style={emptyStateStyle}>
+              <div style={{ fontSize: 14, fontWeight: 600, color: '#334155' }}>
+                No position records on file yet
+              </div>
+              <div style={{ fontSize: 12.5, color: '#64748B', marginTop: 4 }}>
+                Click <strong>Edit Records</strong> above to log Local, Battalion, District, Regimental, Grand, or Supreme offices.
+              </div>
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gap: 10 }}>
+              {sortedViewPositions.map((position, index) => {
+                const level = position.level || 'Local';
+                const active = isPositionActive(position);
+                const concluded = isPositionConcluded(position);
+
+                return (
+                  <div
+                    key={position.id || index}
+                    style={{
+                      ...timelineItemStyle,
+                      borderLeft: `3px solid ${active ? '#10233F' : '#CBD5E1'}`,
+                      background: active ? '#FAFBFD' : '#FFFFFF',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'flex-start',
+                        gap: 12,
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: 15, fontWeight: 700, color: '#0F172A' }}>
+                          {position.position_title || 'Untitled Office'}
+                        </span>
+                        <span style={levelPillStyle}>{level}</span>
+                      </div>
+
+                      {active ? (
+                        <span style={activeBadgeStyle}>Active • Incumbent</span>
+                      ) : concluded ? (
+                        <span style={concludedBadgeStyle}>Concluded</span>
+                      ) : (
+                        <span style={undatedBadgeStyle}>Dates Unspecified</span>
+                      )}
+                    </div>
+
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 14,
+                        flexWrap: 'wrap',
+                        fontSize: 13,
+                        color: '#64748B',
+                      }}
+                    >
+                      <span>{formatTenureRange(position.date_from, position.date_to)}</span>
+                      {position.rank && (
+                        <span>
+                          • Military Rank: <strong style={{ color: '#334155', fontWeight: 600 }}>{position.rank}</strong>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
       )}
 
-      {positions.map((position, index) => {
-        const currentLevel = position.level || 'Local';
-        const availableTitles = POSITION_DATA[currentLevel] || [];
-
-        return (
-          <div key={position.id || index} style={subCardStyle}>
-            <div style={gridStyle}>
-              {isEditing ? (
-                <>
-                  <label style={{ display: 'grid', gap: 6 }}>
-                    <span style={labelStyle}>Level of Jurisdiction</span>
-                    <select value={currentLevel} onChange={(e) => {
-                      update(index, 'level', e.target.value);
-                      update(index, 'position_title', ''); // Reset title if level changes
-                    }} style={inputStyle}>
-                      {HIERARCHY_LEVELS.map((lvl) => <option key={lvl} value={lvl}>{lvl}</option>)}
-                    </select>
-                  </label>
-                  <label style={{ display: 'grid', gap: 6 }}>
-                    <span style={labelStyle}>Position Title</span>
-                    <select value={position.position_title || ''} onChange={(e) => update(index, 'position_title', e.target.value)} style={inputStyle}>
-                      <option value=''>Select…</option>
-                      {availableTitles.map((item) => <option key={item} value={item}>{item}</option>)}
-                    </select>
-                  </label>
-                  <label style={{ display: 'grid', gap: 6 }}>
-                    <span style={labelStyle}>Military Rank</span>
-                    <select value={position.rank || ''} onChange={(e) => update(index, 'rank', e.target.value)} style={inputStyle}>
-                      <option value=''>N/A</option>
-                      {RANK_OPTIONS.map((rank) => <option key={rank} value={rank}>{rank}</option>)}
-                    </select>
-                  </label>
-                  <Field label='From' type='date' value={position.date_from || ''} onChange={(v: string) => update(index, 'date_from', v)} />
-                  <Field label='To' type='date' value={position.date_to || ''} onChange={(v: string) => update(index, 'date_to', v)} />
-                </>
-              ) : (
-                <>
-                  <ReadOnlyField label='Level' value={currentLevel} />
-                  <ReadOnlyField label='Position Title' value={position.position_title} />
-                  <ReadOnlyField label='Military Rank' value={position.rank || 'N/A'} />
-                  <ReadOnlyField label='From' value={position.date_from} />
-                  <ReadOnlyField label='To' value={position.date_to} />
-                </>
-              )}
-            </div>
-            {isEditing && (
-              <button type='button' onClick={() => setPositions((items) => items.filter((_, i) => i !== index))} style={dangerButton}>Remove</button>
-            )}
-          </div>
-        );
-      })}
-      
+      {/* Clean Edit Mode */}
       {isEditing && (
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
-          <button type='button' onClick={handleSave} disabled={busy} style={primaryButton}>{busy ? 'Saving…' : 'Save positions'}</button>
-          <button type='button' onClick={() => { setIsEditing(false); setPositions(initialPositions.length ? initialPositions.map((p) => ({ ...p, date_from: toInputDate(p.date_from), date_to: toInputDate(p.date_to) })) : []); }} disabled={busy} style={secondaryButton}>Cancel</button>
-          {message && <span style={{ color: '#1f6f43' }}>{message}</span>}
-          {error && <span style={{ color: 'crimson' }}>{error}</span>}
+        <div style={{ display: 'grid', gap: 14 }}>
+          {positions.length === 0 && (
+            <div style={emptyStateStyle}>
+              <div style={{ fontSize: 13, color: '#64748B' }}>
+                Click <strong>+ Add Position</strong> above to add an office, or <strong>Save Changes</strong> to confirm removals.
+              </div>
+            </div>
+          )}
+
+          {positions.map((position, index) => {
+            const currentLevel = position.level || 'Local';
+            const availableTitles = POSITION_DATA[currentLevel] || [];
+            const hasCustomTitle =
+              Boolean(position.position_title) &&
+              !availableTitles.includes(position.position_title as string);
+
+            return (
+              <div key={position.id || index} style={editRowStyle}>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    paddingBottom: 8,
+                    borderBottom: '1px solid #E2E8F0',
+                  }}
+                >
+                  <span style={{ fontSize: 11.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.6, color: '#64748B' }}>
+                    Position #{index + 1}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPositions((items) => items.filter((_, i) => i !== index))}
+                    style={dangerLinkStyle}
+                  >
+                    Remove
+                  </button>
+                </div>
+
+                <div style={editGridStyle}>
+                  <label className="input-group">
+                    <span className="label">Level of Jurisdiction</span>
+                    <select
+                      className="select"
+                      value={currentLevel}
+                      onChange={(e) => {
+                        update(index, 'level', e.target.value);
+                        update(index, 'position_title', '');
+                      }}
+                    >
+                      {HIERARCHY_LEVELS.map((lvl) => (
+                        <option key={lvl} value={lvl}>
+                          {lvl}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="input-group">
+                    <span className="label">Position Title</span>
+                    <select
+                      className="select"
+                      value={position.position_title || ''}
+                      onChange={(e) => update(index, 'position_title', e.target.value)}
+                    >
+                      <option value="">Select…</option>
+                      {hasCustomTitle && (
+                        <option value={position.position_title || ''}>
+                          {position.position_title}
+                        </option>
+                      )}
+                      {availableTitles.map((item) => (
+                        <option key={item} value={item}>
+                          {item}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="input-group">
+                    <span className="label">Military Rank (if applicable)</span>
+                    <select
+                      className="select"
+                      value={position.rank || ''}
+                      onChange={(e) => update(index, 'rank', e.target.value)}
+                    >
+                      <option value="">None / Not Applicable</option>
+                      {RANK_OPTIONS.map((rank) => (
+                        <option key={rank} value={rank}>
+                          {rank}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="input-group">
+                    <span className="label">Start Date</span>
+                    <input
+                      type="date"
+                      className="input"
+                      value={position.date_from || ''}
+                      onChange={(e) => update(index, 'date_from', e.target.value)}
+                    />
+                  </label>
+
+                  <label className="input-group">
+                    <span className="label">End Date (leave blank if incumbent)</span>
+                    <input
+                      type="date"
+                      className="input"
+                      value={position.date_to || ''}
+                      onChange={(e) => update(index, 'date_to', e.target.value)}
+                    />
+                  </label>
+                </div>
+              </div>
+            );
+          })}
+
+          <div
+            style={{
+              display: 'flex',
+              gap: 10,
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              paddingTop: 14,
+              borderTop: '1px solid #E2E8F0',
+            }}
+          >
+            <button type="button" onClick={handleSave} disabled={busy} className="btn-primary">
+              {busy ? 'Saving…' : 'Save Changes'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsEditing(false);
+                setError(null);
+                setPositions(normalizeInitial());
+              }}
+              disabled={busy}
+              style={secondaryButton}
+            >
+              Cancel
+            </button>
+            {message && <span style={{ color: '#047857', fontSize: 13, fontWeight: 600 }}>✓ {message}</span>}
+            {error && <span style={{ color: '#B91C1C', fontSize: 13, fontWeight: 600 }}>⚠ {error}</span>}
+          </div>
         </div>
       )}
     </div>
   );
 }
 
-function Field({ label, value, onChange, type = 'text', placeholder }: { label: string; value: string; onChange: (value: string) => void; type?: string; placeholder?: string }) {
-  return <label style={{ display: 'grid', gap: 6 }}><span style={labelStyle}>{label}</span><input type={type} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} style={inputStyle} /></label>;
-}
+const cardStyle: React.CSSProperties = {
+  background: '#FFFFFF',
+  padding: 24,
+  borderRadius: 14,
+  border: '1px solid #E2E8F0',
+  boxShadow: '0 4px 16px rgba(15, 23, 42, 0.04)',
+  display: 'grid',
+  gap: 18,
+};
 
-function ReadOnlyField({ label, value }: { label: string; value: string | undefined | null }) {
-  return (
-    <div style={{ display: 'grid', gap: 4 }}>
-      <span style={labelStyle}>{label}</span>
-      <span style={{ fontSize: 15, color: '#10233f', fontWeight: 500 }}>{value || '-'}</span>
-    </div>
-  );
-}
+const headerRowStyle: React.CSSProperties = {
+  display: 'flex',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  flexWrap: 'wrap',
+  gap: 12,
+  paddingBottom: 14,
+  borderBottom: '1px solid #E2E8F0',
+};
 
-const cardStyle: React.CSSProperties = { background: '#fff', padding: 20, borderRadius: 16, boxShadow: '0 8px 24px rgba(16,35,63,0.08)', display: 'grid', gap: 16 };
-const subCardStyle: React.CSSProperties = { padding: 14, border: '1px solid #dce4ee', borderRadius: 12, display: 'grid', gap: 12 };
-const gridStyle: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 12 };
-const labelStyle: React.CSSProperties = { fontSize: 12, color: '#53657d', fontWeight: 700 };
-const inputStyle: React.CSSProperties = { padding: '11px 12px', borderRadius: 10, border: '1px solid #cfd8e3', fontSize: 14, background: '#fff' };
-const primaryButton: React.CSSProperties = { padding: '12px 16px', borderRadius: 10, border: 0, background: '#10233f', color: '#fff', fontWeight: 700, cursor: 'pointer' };
-const secondaryButton: React.CSSProperties = { padding: '10px 14px', borderRadius: 10, border: '1px solid #cfd8e3', background: '#fff', cursor: 'pointer' };
-const dangerButton: React.CSSProperties = { padding: '9px 12px', borderRadius: 10, border: '1px solid #f0c9c9', color: '#8a1f1f', background: '#fff5f5', cursor: 'pointer', justifySelf: 'start' };
+const emptyStateStyle: React.CSSProperties = {
+  padding: '28px 20px',
+  textAlign: 'center',
+  background: '#F8FAFC',
+  border: '1px dashed #CBD5E1',
+  borderRadius: 12,
+};
+
+const timelineItemStyle: React.CSSProperties = {
+  padding: '14px 16px',
+  borderTop: '1px solid #E2E8F0',
+  borderRight: '1px solid #E2E8F0',
+  borderBottom: '1px solid #E2E8F0',
+  borderRadius: 10,
+  display: 'grid',
+  gap: 6,
+};
+
+const levelPillStyle: React.CSSProperties = {
+  fontSize: 11,
+  fontWeight: 700,
+  color: '#475569',
+  background: '#F1F5F9',
+  border: '1px solid #E2E8F0',
+  padding: '2px 8px',
+  borderRadius: 6,
+};
+
+const activeBadgeStyle: React.CSSProperties = {
+  fontSize: 11,
+  fontWeight: 700,
+  color: '#047857',
+  background: '#ECFDF5',
+  border: '1px solid #A7F3D0',
+  padding: '3px 9px',
+  borderRadius: 20,
+};
+
+const concludedBadgeStyle: React.CSSProperties = {
+  fontSize: 11,
+  fontWeight: 600,
+  color: '#64748B',
+  background: '#F8FAFC',
+  border: '1px solid #E2E8F0',
+  padding: '3px 9px',
+  borderRadius: 20,
+};
+
+const undatedBadgeStyle: React.CSSProperties = {
+  fontSize: 11,
+  fontWeight: 600,
+  color: '#B45309',
+  background: '#FFFBEB',
+  border: '1px solid #FDE68A',
+  padding: '3px 9px',
+  borderRadius: 20,
+};
+
+const editRowStyle: React.CSSProperties = {
+  padding: 16,
+  background: '#F8FAFC',
+  border: '1px solid #E2E8F0',
+  borderRadius: 12,
+  display: 'grid',
+  gap: 14,
+};
+
+const editGridStyle: React.CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+  gap: 14,
+};
+
+const secondaryButton: React.CSSProperties = {
+  padding: '8px 14px',
+  borderRadius: 8,
+  border: '1px solid #CBD5E1',
+  background: '#FFFFFF',
+  color: '#1E293B',
+  fontSize: 13,
+  fontWeight: 700,
+  cursor: 'pointer',
+};
+
+const dangerLinkStyle: React.CSSProperties = {
+  background: 'transparent',
+  border: '1px solid transparent',
+  color: '#B91C1C',
+  fontSize: 12,
+  fontWeight: 700,
+  cursor: 'pointer',
+  padding: '2px 6px',
+  borderRadius: 6,
+};

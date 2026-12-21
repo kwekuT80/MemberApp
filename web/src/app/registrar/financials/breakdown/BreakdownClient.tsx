@@ -72,6 +72,7 @@ export default function BreakdownClient() {
 
   const [activeTab, setActiveTab] = useState<TabMode>('dues');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Raw data
   const [assessments, setAssessments] = useState<any[]>([]);
@@ -87,14 +88,9 @@ export default function BreakdownClient() {
   useEffect(() => {
     async function loadData() {
       setLoading(true);
+      setLoadError(null);
       try {
-        const [
-          rawMembers,
-          rawAssessments,
-          rawPayments,
-          rawWelfare,
-          rawDisbursements
-        ] = await Promise.all([
+        const results = await Promise.allSettled([
           fetchAllPaginated((from, to) =>
             supabase
               .from('members')
@@ -111,7 +107,7 @@ export default function BreakdownClient() {
           fetchAllPaginated((from, to) =>
             supabase
               .from('financial_payments')
-              .select('id, member_id, assessment_year, month, amount, payment_date, payment_method, reference_no')
+              .select('id, member_id, assessment_year, month, amount, payment_date')
               .order('payment_date', { ascending: false })
               .range(from, to)
           ),
@@ -126,11 +122,29 @@ export default function BreakdownClient() {
           fetchAllPaginated((from, to) =>
             supabase
               .from('welfare_disbursements')
-              .select('id, member_id, amount, disbursement_date, category_name, notes, welfare_categories(name)')
+              .select('id, member_id, amount, disbursement_date, category_name, notes')
               .order('disbursement_date', { ascending: false })
               .range(from, to)
           ),
         ]);
+
+        const labels = ['members', 'financial_assessments', 'financial_payments', 'welfare_contributions', 'welfare_disbursements'];
+        const failed: string[] = [];
+        results.forEach((res, idx) => {
+          if (res.status === 'rejected') {
+            console.error(`Failed loading ${labels[idx]}:`, res.reason);
+            failed.push(`${labels[idx]} (${res.reason?.message || 'query failed'})`);
+          }
+        });
+        if (failed.length > 0) {
+          setLoadError(`Some data could not be loaded: ${failed.join('; ')}`);
+        }
+
+        const rawMembers = results[0].status === 'fulfilled' ? results[0].value : [];
+        const rawAssessments = results[1].status === 'fulfilled' ? results[1].value : [];
+        const rawPayments = results[2].status === 'fulfilled' ? results[2].value : [];
+        const rawWelfare = results[3].status === 'fulfilled' ? results[3].value : [];
+        const rawDisbursements = results[4].status === 'fulfilled' ? results[4].value : [];
 
         const map = new Map<string, any>();
         (rawMembers || []).forEach(m => map.set(m.id, m));
@@ -140,8 +154,9 @@ export default function BreakdownClient() {
         setPayments(rawPayments || []);
         setWelfareContributions(rawWelfare || []);
         setWelfareDisbursements(rawDisbursements || []);
-      } catch (err) {
+      } catch (err: any) {
         console.error('Failed loading breakdown data:', err);
+        setLoadError(err?.message || 'Failed loading financial breakdown data.');
       } finally {
         setLoading(false);
       }
@@ -454,6 +469,13 @@ export default function BreakdownClient() {
           🖨️ Print Report
         </button>
       </div>
+
+      {/* ── Error Banner (if any query fails) ── */}
+      {loadError && (
+        <div style={{ marginBottom: 16, padding: '12px 16px', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 10, color: '#B91C1C', fontSize: 13, fontWeight: 600 }}>
+          ⚠️ {loadError}
+        </div>
+      )}
 
       {/* ── Tab Switcher ── */}
       <div style={{ display: 'flex', gap: 12, marginBottom: 24, borderBottom: '2px solid #E2E8F0', paddingBottom: 12, flexWrap: 'wrap' }}>
@@ -1009,7 +1031,7 @@ export default function BreakdownClient() {
                                             <tr key={d.id || dIdx} style={{ borderBottom: '1px solid #F1F5F9' }}>
                                               <td style={{ ...tdStyle, fontSize: 12 }}>{formatDate(d.disbursement_date)}</td>
                                               <td style={{ ...tdStyle, fontSize: 12, fontWeight: 700, color: '#991B1B' }}>
-                                                {d.welfare_categories?.name || 'Aid Disbursement'}
+                                                {d.category_name || d.welfare_categories?.name || 'Aid Disbursement'}
                                               </td>
                                               <td style={{ ...tdStyle, fontSize: 12, color: '#64748B' }}>
                                                 {d.notes || 'Disbursed aid'}
