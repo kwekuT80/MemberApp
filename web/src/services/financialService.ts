@@ -12,6 +12,12 @@ import {
   type CarryoverYearPairSummary,
   type ExcludedAssessmentWarning,
 } from '@/lib/utils/carryoverSanity';
+import type {
+  InfographicAnalyticsData,
+  MonthlyCollectionPoint,
+  MemberYearBillingDetail,
+  AgeDiscountBracketKey,
+} from '@/lib/utils/infographicTypes';
 
 function rateEntityUuid(year: number): string {
   const padded = String(Math.max(0, Math.min(9999, Math.trunc(year)))).padStart(4, '0');
@@ -1259,4 +1265,98 @@ export async function getCarryoverSanityReport(): Promise<{
   } catch (err: any) {
     return { success: false, error: err?.message || 'Error running carryover verification' };
   }
+}
+
+export async function getInfographicAnalytics(year: number): Promise<InfographicAnalyticsData> {
+  const supabase = await createClient();
+  const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  const [payments, assessments, rates] = await Promise.all([
+    fetchAllPaginated((from, to) =>
+      supabase
+        .from('financial_payments')
+        .select('amount, month, payment_date, assessment_year')
+        .eq('assessment_year', year)
+        .range(from, to)
+    ),
+    fetchAllPaginated((from, to) =>
+      supabase
+        .from('financial_assessments')
+        .select('member_id, arrears_brought_forward, annual_assessment, members(date_of_birth, membership_type, status, is_deceased)')
+        .eq('year', year)
+        .range(from, to)
+    ),
+    getAnnualRates(year),
+  ]);
+
+  const monthTotals = Array.from({ length: 12 }, (_, idx): MonthlyCollectionPoint => ({
+    monthNum: idx + 1,
+    monthLabel: SHORT_MONTHS[idx],
+    amount: 0,
+    count: 0,
+  }));
+
+  (payments || []).forEach((p: any) => {
+    if (isVoluntaryDuesPayment(p)) return;
+    let mIdx = 0;
+    const isoMatch = String(p.payment_date || '').match(/^(\d{4})-(\d{2})/);
+    if (isoMatch) {
+      mIdx = Math.max(0, Math.min(11, Number(isoMatch[2]) - 1));
+    } else if (p.payment_date) {
+      const dt = new Date(p.payment_date);
+      if (!isNaN(dt.getTime())) mIdx = dt.getMonth();
+    } else if (p.month) {
+      const found = SHORT_MONTHS.findIndex(sm => String(p.month).toLowerCase().startsWith(sm.toLowerCase()));
+      if (found >= 0) mIdx = found;
+    }
+    monthTotals[mIdx].amount += Number(p.amount || 0);
+    monthTotals[mIdx].count += 1;
+  });
+
+  const regRate = Number(rates?.regular_rate ?? 1050);
+  const socRate = Number(rates?.social_rate ?? 700);
+  const stuRate = Number(rates?.student_rate ?? 350);
+
+  const billingDetails: MemberYearBillingDetail[] = [];
+  (assessments || []).forEach((a: any) => {
+    const m = Array.isArray(a.members) ? a.members[0] : a.members;
+    if (!m || m.is_deceased === true) return;
+    const st = String(m.status || '').trim().toLowerCase();
+    if (['deceased', 'dismissed', 'transfer-out', 'system'].includes(st)) return;
+
+    const birthYear = m.date_of_birth ? new Date(m.date_of_birth).getFullYear() : null;
+    const age = birthYear && !isNaN(birthYear) ? year - birthYear : 0;
+
+    let ageBracket: AgeDiscountBracketKey = 'under_70';
+    let discountPct = 0;
+    if (age > 80) {
+      ageBracket = 'over_80';
+      discountPct = 1.0;
+    } else if (age > 75) {
+      ageBracket = '75_80';
+      discountPct = 0.5;
+    } else if (age > 70) {
+      ageBracket = '70_75';
+      discountPct = 0.25;
+    }
+
+    const mType = String(m.membership_type || 'Regular');
+    const baseRate = mType === 'Social' ? socRate : mType === 'Student' ? stuRate : regRate;
+    const annualAss = Number(a.annual_assessment || 0);
+    const relief = discountPct > 0 ? Math.max(0, Number((baseRate - annualAss).toFixed(2))) : 0;
+
+    billingDetails.push({
+      memberId: a.member_id,
+      arrearsBF: Number(a.arrears_brought_forward || 0),
+      annualAssessment: annualAss,
+      ageBracket,
+      discountRelief: relief,
+    });
+  });
+
+  return {
+    year,
+    monthlyCollections: monthTotals,
+    billingDetails,
+  };
 }

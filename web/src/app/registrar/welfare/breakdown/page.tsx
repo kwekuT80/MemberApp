@@ -50,6 +50,23 @@ function resolveContributionMonth(c: any): number {
   return 1;
 }
 
+function resolveReceiptYearMonth(c: any): { year: number; month: number } {
+  const isoMatch = String(c.payment_date || '').match(/^(\d{4})-(\d{2})/);
+  if (isoMatch) {
+    return { year: Number(isoMatch[1]), month: Number(isoMatch[2]) };
+  }
+  if (c.payment_date) {
+    const dt = new Date(c.payment_date);
+    if (!isNaN(dt.getTime())) {
+      return { year: dt.getFullYear(), month: dt.getMonth() + 1 };
+    }
+  }
+  return {
+    year: Number(c.period_year || new Date().getFullYear()),
+    month: resolveContributionMonth(c),
+  };
+}
+
 const fmt = (val: number) =>
   `GH₵ ${val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -67,6 +84,7 @@ function WelfareBreakdownContent() {
   const [rates, setRates] = useState<any[]>([]);
 
   const [activeTab, setActiveTab] = useState<'grid' | 'cashflow'>(tabParam === 'cashflow' ? 'cashflow' : 'grid');
+  const [cashflowBasis, setCashflowBasis] = useState<'receipt_date' | 'period_covered'>('receipt_date');
   const [selectedYear, setSelectedYear] = useState<number>(
     yearParam && /^\d{4}$/.test(yearParam) ? Number(yearParam) : new Date().getFullYear()
   );
@@ -111,7 +129,14 @@ function WelfareBreakdownContent() {
 
   const availableYears = useMemo(() => {
     const set = new Set<number>();
-    contributions.forEach(c => { if (c.period_year) set.add(c.period_year); });
+    contributions.forEach(c => {
+      if (cashflowBasis === 'receipt_date' && activeTab === 'cashflow') {
+        const rc = resolveReceiptYearMonth(c);
+        if (rc.year) set.add(rc.year);
+      } else if (c.period_year) {
+        set.add(c.period_year);
+      }
+    });
     disbursements.forEach(d => {
       if (d.disbursement_date) {
         const y = new Date(d.disbursement_date).getFullYear();
@@ -120,7 +145,7 @@ function WelfareBreakdownContent() {
     });
     if (set.size === 0) set.add(new Date().getFullYear());
     return Array.from(set).sort((a, b) => b - a);
-  }, [contributions, disbursements]);
+  }, [contributions, disbursements, cashflowBasis, activeTab]);
 
   const ratesMap = useMemo(() => {
     const map = new Map<number, number>();
@@ -218,7 +243,11 @@ function WelfareBreakdownContent() {
   // Tab 2: Yearly Summary & 12-Month Cashflow
   const yearlyStats = useMemo(() => {
     return availableYears.map(yr => {
-      const yrContribs = contributions.filter(c => c.period_year === yr);
+      const yrContribs = contributions.filter(c =>
+        cashflowBasis === 'receipt_date'
+          ? resolveReceiptYearMonth(c).year === yr
+          : c.period_year === yr
+      );
       const yrDisbs = disbursements.filter(d => d.disbursement_date && new Date(d.disbursement_date).getFullYear() === yr);
       const totalCollected = yrContribs.reduce((s, c) => s + Number(c.amount || 0), 0);
       const benefitsPaid = yrDisbs.filter(d => !isExpenseCategory(d.category_name)).reduce((s, d) => s + Number(d.amount || 0), 0);
@@ -237,15 +266,23 @@ function WelfareBreakdownContent() {
         rowCount: yrContribs.length,
       };
     });
-  }, [availableYears, contributions, disbursements, ratesMap]);
+  }, [availableYears, contributions, disbursements, ratesMap, cashflowBasis]);
 
   const cashflowMonthly = useMemo(() => {
-    const yrContribs = contributions.filter(c => c.period_year === selectedYear);
+    const yrContribs = contributions.filter(c =>
+      cashflowBasis === 'receipt_date'
+        ? resolveReceiptYearMonth(c).year === selectedYear
+        : c.period_year === selectedYear
+    );
     const yrDisbs = disbursements.filter(d => d.disbursement_date && new Date(d.disbursement_date).getFullYear() === selectedYear);
 
     const months = MONTH_NAMES.map((monthName, idx) => {
       const monthNum = idx + 1;
-      const mContribs = yrContribs.filter(c => resolveContributionMonth(c) === monthNum);
+      const mContribs = yrContribs.filter(c =>
+        cashflowBasis === 'receipt_date'
+          ? resolveReceiptYearMonth(c).month === monthNum
+          : resolveContributionMonth(c) === monthNum
+      );
       const mDisbs = yrDisbs.filter(d => {
         const dt = new Date(d.disbursement_date);
         return !isNaN(dt.getTime()) && dt.getMonth() + 1 === monthNum;
@@ -551,9 +588,57 @@ function WelfareBreakdownContent() {
         ) : (
           /* Tab 2: Multi-Year & 12-Month Cashflow Breakdown */
           <div id="dossier-print">
+            {/* Basis Toggle Banner */}
+            <div style={{ background: 'white', borderRadius: 16, padding: '16px 24px', border: '1px solid #E2E8F0', marginBottom: 20, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 800, color: '#0F172A' }}>
+                  Accounting Basis for Cashflow Figures
+                </div>
+                <div style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>
+                  {cashflowBasis === 'receipt_date'
+                    ? 'Grouping inflows by actual Cash Receipt Date (payment_date), including arrears & advance receipts.'
+                    : 'Grouping inflows by Coverage Period (period_year / period_month) settled in the Welfare ledger.'}
+                </div>
+              </div>
+              <div style={{ display: 'inline-flex', background: '#F1F5F9', padding: 4, borderRadius: 10, border: '1px solid #CBD5E1', gap: 4 }}>
+                <button
+                  type="button"
+                  onClick={() => { setCashflowBasis('receipt_date'); setExpandedMonth(null); }}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 7,
+                    border: 0,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    background: cashflowBasis === 'receipt_date' ? '#0F172A' : 'transparent',
+                    color: cashflowBasis === 'receipt_date' ? '#FDE047' : '#475569',
+                  }}
+                >
+                  💵 Cash Receipt Date
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setCashflowBasis('period_covered'); setExpandedMonth(null); }}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 7,
+                    border: 0,
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    background: cashflowBasis === 'period_covered' ? '#0F172A' : 'transparent',
+                    color: cashflowBasis === 'period_covered' ? '#FDE047' : '#475569',
+                  }}
+                >
+                  📅 Period Covered
+                </button>
+              </div>
+            </div>
+
             <div style={{ background: 'white', borderRadius: 16, padding: 24, border: '1px solid #E2E8F0', marginBottom: 24, boxShadow: '0 4px 12px rgba(0,0,0,0.03)' }}>
               <h3 style={{ margin: '0 0 16px', fontSize: 16, fontWeight: 800, color: '#0F172A' }}>
-                🏛️ Multi-Year Welfare Cashflow Summary (2022–2026)
+                🏛️ Multi-Year Welfare Cashflow Summary ({cashflowBasis === 'receipt_date' ? 'By Cash Receipt Date' : 'By Period Covered'})
               </h3>
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
@@ -659,6 +744,7 @@ function WelfareBreakdownContent() {
                                             <tr style={{ background: '#F1F5F9', textAlign: 'left' }}>
                                               <th style={{ padding: '6px 10px' }}>Date</th>
                                               <th style={{ padding: '6px 10px' }}>Brother</th>
+                                              <th style={{ padding: '6px 10px' }}>Period Settled</th>
                                               <th style={{ padding: '6px 10px' }}>Method / Reference</th>
                                               <th style={{ padding: '6px 10px', textAlign: 'right' }}>Amount</th>
                                             </tr>
@@ -667,10 +753,13 @@ function WelfareBreakdownContent() {
                                             {m.contributions.map((c, idx) => {
                                               const mem = membersMap.get(c.member_id);
                                               const memName = mem ? `${mem.title ? mem.title + ' ' : ''}${mem.first_name} ${mem.surname}` : 'Unknown';
+                                              const pMo = c.period_month >= 1 && c.period_month <= 12 ? SHORT_MONTHS[c.period_month - 1] : '';
+                                              const periodTag = c.period_year ? `${pMo ? pMo + ' ' : ''}${c.period_year}` : '—';
                                               return (
                                                 <tr key={c.id || idx} style={{ borderBottom: '1px solid #F1F5F9' }}>
                                                   <td style={{ padding: '6px 10px' }}>{formatDisplayDate(c.payment_date)}</td>
                                                   <td style={{ padding: '6px 10px', fontWeight: 700 }}>{memName}</td>
+                                                  <td style={{ padding: '6px 10px', color: c.period_year !== selectedYear ? '#B45309' : '#475569', fontWeight: c.period_year !== selectedYear ? 700 : 500 }}>{periodTag}</td>
                                                   <td style={{ padding: '6px 10px', color: '#64748B' }}>{c.payment_method?.toUpperCase()} • {c.reference_no || 'Manual'}</td>
                                                   <td style={{ padding: '6px 10px', textAlign: 'right', fontFamily: 'monospace', fontWeight: 700, color: '#059669' }}>{fmt(Number(c.amount || 0))}</td>
                                                 </tr>

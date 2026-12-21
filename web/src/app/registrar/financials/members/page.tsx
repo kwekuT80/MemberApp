@@ -2,7 +2,7 @@ export const dynamic = 'force-dynamic';
 
 import { requireFinancialRegistrar } from '@/lib/auth/requireFinancialRegistrar';
 import RegistrarShell from '@/components/layout/RegistrarShell';
-import { getAllMemberSummaries } from '@/services/financialService';
+import { getAllMemberSummaries, getInfographicAnalytics } from '@/services/financialService';
 import Link from 'next/link';
 import FinancialSummaryExportButtons from '@/components/financials/FinancialSummaryExportButtons';
 import InfographicDashboard from '@/components/financials/InfographicDashboard';
@@ -24,6 +24,8 @@ export default async function MemberSummaryPage({
   const view = filters.view || 'table';
 
   const summaries = await getAllMemberSummaries(filters);
+  const currentYear = new Date().getFullYear();
+  const infographicAnalytics = view === 'infographic' ? await getInfographicAnalytics(currentYear) : null;
 
   // Calculate aggregate statistics
   const totalAssessed = summaries.reduce((s, m) => s + parseFloat(String(m.total_assessed || 0)), 0);
@@ -335,7 +337,7 @@ export default async function MemberSummaryPage({
             </div>
           </>
         ) : (
-          <InfographicDashboard summaries={summaries} />
+          <InfographicDashboard summaries={summaries} analytics={infographicAnalytics} />
         )}
 
       </div>
