@@ -7,10 +7,12 @@ import { isSystemMember } from '@/lib/utils/ksji-logic';
 import { getCurrentProfile } from '@/lib/auth/getCurrentProfile';
 import {
   isVoluntaryDuesPayment,
+  computePolicyWarningsSignature,
   type CarryoverSanityReport,
   type CarryoverDriftItem,
   type CarryoverYearPairSummary,
   type ExcludedAssessmentWarning,
+  type PolicyAlertsAcknowledgement,
 } from '@/lib/utils/carryoverSanity';
 import type {
   InfographicAnalyticsData,
@@ -1320,6 +1322,31 @@ export async function getCarryoverSanityReport(): Promise<{
       drifts.reduce((sum, d) => sum + Math.abs(d.drift), 0).toFixed(2)
     );
 
+    const warningsSignature = computePolicyWarningsSignature(excludedMemberWarnings);
+    let policyAlertsAcknowledgement: PolicyAlertsAcknowledgement | null = null;
+    if (excludedMemberWarnings.length > 0) {
+      const { data: ackRow } = await admin
+        .from('reminder_config')
+        .select('config_value')
+        .eq('config_key', 'carryover_policy_acknowledgement')
+        .maybeSingle();
+
+      if (ackRow?.config_value) {
+        try {
+          const raw =
+            typeof ackRow.config_value === 'string'
+              ? JSON.parse(ackRow.config_value)
+              : ackRow.config_value;
+          const parsed = raw?.value ?? raw;
+          if (parsed && parsed.signature === warningsSignature) {
+            policyAlertsAcknowledgement = parsed as PolicyAlertsAcknowledgement;
+          }
+        } catch {
+          policyAlertsAcknowledgement = null;
+        }
+      }
+    }
+
     return {
       success: true,
       report: {
@@ -1331,10 +1358,112 @@ export async function getCarryoverSanityReport(): Promise<{
         totalAbsoluteDrift,
         drifts,
         excludedMemberWarnings,
+        warningsSignature,
+        policyAlertsAcknowledgement,
       },
     };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Error running carryover verification' };
+  }
+}
+
+export async function acknowledgeCarryoverPolicyAlerts(payload?: {
+  note?: string;
+}): Promise<{
+  success: boolean;
+  report?: CarryoverSanityReport;
+  error?: string;
+}> {
+  const { user, profile } = await getCurrentProfile();
+  if (!user || !['registrar', 'financial_registrar', 'super_admin'].includes(profile?.role || '')) {
+    return { success: false, error: 'Unauthorized: Registrar or Admin role required.' };
+  }
+
+  try {
+    const current = await getCarryoverSanityReport();
+    if (!current.success || !current.report) {
+      return { success: false, error: current.error || 'Could not compute carryover report.' };
+    }
+
+    const admin = await createAdminClient();
+    let actorName = user.email || 'Financial Registrar';
+    if (profile?.member_id) {
+      const { data: actorMember } = await admin
+        .from('members')
+        .select('title, first_name, surname')
+        .eq('id', profile.member_id)
+        .maybeSingle();
+      if (actorMember) {
+        actorName = `${actorMember.title ? actorMember.title + ' ' : ''}${actorMember.first_name || ''} ${actorMember.surname || ''}`.trim();
+      }
+    }
+
+    const trimmedNote = payload?.note?.trim() || undefined;
+    const ackRecord: PolicyAlertsAcknowledgement = {
+      signature: current.report.warningsSignature,
+      warningsCount: current.report.excludedMemberWarnings.length,
+      acknowledgedById: user.id,
+      acknowledgedByName: actorName,
+      acknowledgedAt: new Date().toISOString(),
+      ...(trimmedNote ? { note: trimmedNote } : {}),
+    };
+
+    const { error: upsertErr } = await admin
+      .from('reminder_config')
+      .upsert(
+        {
+          config_key: 'carryover_policy_acknowledgement',
+          config_value: JSON.stringify(ackRecord),
+        },
+        { onConflict: 'config_key' }
+      );
+
+    if (upsertErr) return { success: false, error: upsertErr.message };
+
+    try {
+      await admin.from('financial_audit_log').insert({
+        action: 'assessment_edit',
+        entity_type: 'assessment',
+        entity_id: '00000000-0000-4000-8000-000000000002',
+        old_values: { status: 'Unacknowledged Policy Alerts', count: current.report.excludedMemberWarnings.length },
+        new_values: {
+          event: 'Carryover policy alerts reviewed and okayed',
+          acknowledgedBy: actorName,
+          alerts: current.report.excludedMemberWarnings.map(w => `${w.memberName} (${w.status}, ${w.year})`),
+          ...(trimmedNote ? { note: trimmedNote } : {}),
+        },
+        changed_by: user.id,
+        changed_at: ackRecord.acknowledgedAt,
+      });
+    } catch (e) {
+      console.warn('Audit log write error on policy acknowledgement:', e);
+    }
+
+    return await getCarryoverSanityReport();
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Error acknowledging carryover policy alerts' };
+  }
+}
+
+export async function revokeCarryoverPolicyAcknowledgement(): Promise<{
+  success: boolean;
+  report?: CarryoverSanityReport;
+  error?: string;
+}> {
+  const { user, profile } = await getCurrentProfile();
+  if (!user || !['registrar', 'financial_registrar', 'super_admin'].includes(profile?.role || '')) {
+    return { success: false, error: 'Unauthorized' };
+  }
+
+  try {
+    const admin = await createAdminClient();
+    await admin
+      .from('reminder_config')
+      .delete()
+      .eq('config_key', 'carryover_policy_acknowledgement');
+    return await getCarryoverSanityReport();
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Error revoking acknowledgement' };
   }
 }
 

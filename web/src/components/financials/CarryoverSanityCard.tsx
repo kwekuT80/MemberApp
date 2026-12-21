@@ -1,7 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
-import { getCarryoverSanityReport } from '@/services/financialService';
+import {
+  getCarryoverSanityReport,
+  acknowledgeCarryoverPolicyAlerts,
+  revokeCarryoverPolicyAcknowledgement,
+} from '@/services/financialService';
 import type { CarryoverSanityReport } from '@/lib/utils/carryoverSanity';
 
 const fmt = (n: number) =>
@@ -14,6 +18,8 @@ export default function CarryoverSanityCard({
 }) {
   const [report, setReport] = useState<CarryoverSanityReport | null>(initialReport);
   const [checking, setChecking] = useState(false);
+  const [acknowledging, setAcknowledging] = useState(false);
+  const [ackNote, setAckNote] = useState('');
   const [expanded, setExpanded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,12 +40,56 @@ export default function CarryoverSanityCard({
     }
   }
 
+  async function handleAcknowledge(customNote?: string) {
+    setAcknowledging(true);
+    setError(null);
+    try {
+      const res = await acknowledgeCarryoverPolicyAlerts({
+        note: customNote ?? ackNote,
+      });
+      if (!res.success || !res.report) {
+        setError(res.error || 'Failed to record alert acknowledgement.');
+      } else {
+        setReport(res.report);
+        setAckNote('');
+      }
+    } catch (e: any) {
+      setError(e?.message || 'Error acknowledging alerts.');
+    } finally {
+      setAcknowledging(false);
+    }
+  }
+
+  async function handleRevokeAcknowledgement() {
+    setAcknowledging(true);
+    setError(null);
+    try {
+      const res = await revokeCarryoverPolicyAcknowledgement();
+      if (!res.success || !res.report) {
+        setError(res.error || 'Failed to reset acknowledgement.');
+      } else {
+        setReport(res.report);
+      }
+    } catch (e: any) {
+      setError(e?.message || 'Error resetting acknowledgement.');
+    } finally {
+      setAcknowledging(false);
+    }
+  }
+
   if (!report && !error) return null;
+
+  const hasUnacknowledgedWarnings =
+    Boolean(report) &&
+    report!.excludedMemberWarnings.length > 0 &&
+    !report!.policyAlertsAcknowledgement;
 
   const isHealthy =
     Boolean(report) &&
     report!.discrepancyCount === 0 &&
-    report!.excludedMemberWarnings.length === 0;
+    !hasUnacknowledgedWarnings;
+
+  const ack = report?.policyAlertsAcknowledgement || null;
 
   return (
     <div
@@ -85,7 +135,9 @@ export default function CarryoverSanityCard({
                 }}
               >
                 {isHealthy
-                  ? `${fmt(0)} Drift • 0 Discrepancies`
+                  ? ack
+                    ? `${fmt(0)} Drift • ${report.excludedMemberWarnings.length} Policy Alert(s) Reviewed ✓`
+                    : `${fmt(0)} Drift • 0 Discrepancies`
                   : `${report.discrepancyCount} Carryover Drift(s) • ${report.excludedMemberWarnings.length} Policy Alert(s)`}
               </span>
             )}
@@ -99,11 +151,41 @@ export default function CarryoverSanityCard({
               {report.yearPairs.length > 0 &&
                 ` (${report.yearPairs.map(p => `${p.fromYear} → ${p.toYear}`).join(', ')})`}
               .
+              {ack && (
+                <span style={{ display: 'inline-block', marginLeft: 8, fontWeight: 700, color: '#15803d' }}>
+                  • Approved by {ack.acknowledgedByName} on{' '}
+                  {new Date(ack.acknowledgedAt).toLocaleDateString('en-GB', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  })}
+                </span>
+              )}
             </p>
           ) : null}
         </div>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {hasUnacknowledgedWarnings && report!.discrepancyCount === 0 && (
+            <button
+              type="button"
+              onClick={() => handleAcknowledge()}
+              disabled={acknowledging || checking}
+              style={{
+                padding: '7px 14px',
+                borderRadius: 8,
+                border: '1px solid #15803d',
+                background: '#16a34a',
+                color: '#ffffff',
+                fontSize: 12,
+                fontWeight: 800,
+                cursor: acknowledging ? 'wait' : 'pointer',
+                opacity: acknowledging ? 0.7 : 1,
+              }}
+            >
+              {acknowledging ? 'Confirming…' : '✓ Confirm & Okay Alerts'}
+            </button>
+          )}
           {report && (report.yearPairs.length > 0 || report.excludedMemberWarnings.length > 0) && (
             <button
               type="button"
@@ -125,7 +207,7 @@ export default function CarryoverSanityCard({
           <button
             type="button"
             onClick={handleRunCheck}
-            disabled={checking}
+            disabled={checking || acknowledging}
             style={{
               padding: '7px 14px',
               borderRadius: 8,
@@ -212,18 +294,107 @@ export default function CarryoverSanityCard({
           {report.excludedMemberWarnings.length > 0 && (
             <div
               style={{
-                background: '#fffbeb',
-                border: '1px solid #fcd34d',
+                background: ack ? '#ffffff' : '#fffbeb',
+                border: `1px solid ${ack ? '#bbf7d0' : '#fcd34d'}`,
                 borderRadius: 8,
-                padding: '10px 14px',
+                padding: '12px 14px',
                 fontSize: 12,
-                color: '#78350f',
+                color: ack ? '#1e293b' : '#78350f',
+                display: 'grid',
+                gap: 10,
               }}
             >
-              <strong>Archival Billing Policy Alerts:</strong>{' '}
-              {report.excludedMemberWarnings
-                .map(w => `${w.memberName} (${w.status}, ${w.year}: ${fmt(w.annualAssessment)})`)
-                .join('; ')}
+              <div>
+                <strong>Archival Billing Policy Alerts:</strong>{' '}
+                {report.excludedMemberWarnings
+                  .map(w => `${w.memberName} (${w.status}, ${w.year}: ${fmt(w.annualAssessment)})`)
+                  .join('; ')}
+              </div>
+
+              {ack ? (
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: 8,
+                    paddingTop: 8,
+                    borderTop: '1px solid #e2e8f0',
+                  }}
+                >
+                  <span style={{ color: '#166534', fontWeight: 700 }}>
+                    ✓ Reviewed &amp; Approved by {ack.acknowledgedByName} on{' '}
+                    {new Date(ack.acknowledgedAt).toLocaleString('en-GB', {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    })}
+                    {ack.note ? ` — "${ack.note}"` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleRevokeAcknowledgement}
+                    disabled={acknowledging}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: 6,
+                      border: '1px solid #cbd5e1',
+                      background: '#f8fafc',
+                      color: '#475569',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      cursor: acknowledging ? 'wait' : 'pointer',
+                    }}
+                  >
+                    Revoke Sign-Off
+                  </button>
+                </div>
+              ) : (
+                <div
+                  style={{
+                    display: 'flex',
+                    gap: 8,
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    paddingTop: 8,
+                    borderTop: '1px solid #fde68a',
+                  }}
+                >
+                  <input
+                    type="text"
+                    value={ackNote}
+                    onChange={e => setAckNote(e.target.value)}
+                    placeholder="Optional audit note (e.g. Verified historical 2026 rows before dismissal/passing)"
+                    style={{
+                      flex: 1,
+                      minWidth: 240,
+                      padding: '6px 10px',
+                      borderRadius: 6,
+                      border: '1px solid #fcd34d',
+                      background: '#ffffff',
+                      fontSize: 12,
+                      color: '#0f172a',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleAcknowledge()}
+                    disabled={acknowledging}
+                    style={{
+                      padding: '7px 14px',
+                      borderRadius: 6,
+                      border: 0,
+                      background: '#16a34a',
+                      color: '#ffffff',
+                      fontSize: 12,
+                      fontWeight: 800,
+                      cursor: acknowledging ? 'wait' : 'pointer',
+                    }}
+                  >
+                    {acknowledging ? 'Saving Sign-Off…' : '✓ Confirm I Have Reviewed & Okay Alerts'}
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
