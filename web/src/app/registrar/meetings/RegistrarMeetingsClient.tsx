@@ -11,9 +11,16 @@ interface Props {
   initialMeetings: any[];
   members: any[];
   positions?: any[];
+  goodStandingByMember?: Record<string, boolean>;
 }
 
-export default function RegistrarMeetingsClient({ profile, initialMeetings, members, positions = [] }: Props) {
+export default function RegistrarMeetingsClient({
+  profile,
+  initialMeetings,
+  members,
+  positions = [],
+  goodStandingByMember = {},
+}: Props) {
   const [meetings, setMeetings] = useState(initialMeetings);
   const [selectedMeeting, setSelectedMeeting] = useState<any | null>(initialMeetings[0] || null);
   
@@ -110,6 +117,43 @@ export default function RegistrarMeetingsClient({ profile, initialMeetings, memb
 
   const trusteesPresent = trusteeList.filter((t) => t.status === 'Present').length;
   const trusteesTotal = trusteeList.length;
+
+  // Constitutional General Meeting Quorum (Presiding Officer + Active Members in Good Standing)
+  const presidingOfficer = officerList.find(
+    (o) =>
+      o.status === 'Present' &&
+      ['Worthy President', '1st Vice President', '2nd Vice President'].includes(o.role)
+  );
+  const hasPresidingOfficer = Boolean(presidingOfficer);
+
+  const activeRollMembers = (members || []).filter((m: any) => {
+    const s = String(m.status || 'Active').trim().toLowerCase();
+    return s === 'active' || s === '';
+  });
+  const goodStandingActiveIds = new Set(
+    activeRollMembers
+      .filter((m: any) => goodStandingByMember[m.id] !== false)
+      .map((m: any) => m.id)
+  );
+  const presentMemberIds = new Set(
+    (attendanceReport || [])
+      .filter((a: any) => String(a.status || '').startsWith('Present'))
+      .map((a: any) => a.id || a.member_id)
+  );
+  const goodStandingPresentCount = Array.from(presentMemberIds).filter((id) =>
+    goodStandingActiveIds.has(id)
+  ).length;
+  const totalPresentCount = presentMemberIds.size;
+  const requiredGeneralQuorum = Math.min(
+    goodStandingActiveIds.size || 7,
+    Math.max(7, Math.ceil(goodStandingActiveIds.size / 3))
+  );
+  const isGeneralQuorumMet =
+    hasPresidingOfficer && goodStandingPresentCount >= requiredGeneralQuorum;
+  const generalQuorumPct =
+    requiredGeneralQuorum > 0
+      ? Math.min(100, Math.round((goodStandingPresentCount / requiredGeneralQuorum) * 100))
+      : 0;
 
   // Search Query & Status Filter for sign-in auditing
   const [attendanceQuery, setAttendanceQuery] = useState('');
@@ -1408,6 +1452,56 @@ export default function RegistrarMeetingsClient({ profile, initialMeetings, memb
                       </div>
                     );
                   })}
+                </div>
+              </div>
+
+              {/* Constitutional General Meeting Quorum Bar */}
+              <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.08)', paddingTop: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+                  <div>
+                    <div style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#C9A84C' }}>
+                      ⚖️ Constitutional General Meeting Quorum
+                    </div>
+                    <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2 }}>
+                      Requires Presiding Officer (President / VP) + {requiredGeneralQuorum} active brothers in good standing (1/3 of {goodStandingActiveIds.size} good-standing roll)
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <span style={{
+                      padding: '4px 10px',
+                      borderRadius: 999,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      background: hasPresidingOfficer ? 'rgba(34, 197, 94, 0.18)' : 'rgba(245, 158, 11, 0.18)',
+                      border: `1px solid ${hasPresidingOfficer ? '#22c55e' : '#f59e0b'}`,
+                      color: hasPresidingOfficer ? '#86efac' : '#fde68a',
+                    }}>
+                      {hasPresidingOfficer ? `✓ Presiding: ${presidingOfficer?.short}` : '⏳ Awaiting Presiding Officer'}
+                    </span>
+
+                    <span style={{
+                      padding: '4px 10px',
+                      borderRadius: 999,
+                      fontSize: 11,
+                      fontWeight: 800,
+                      background: isGeneralQuorumMet ? 'rgba(34, 197, 94, 0.22)' : 'rgba(239, 68, 68, 0.18)',
+                      border: `1.5px solid ${isGeneralQuorumMet ? '#22c55e' : '#ef4444'}`,
+                      color: isGeneralQuorumMet ? '#86efac' : '#fca5a5',
+                    }}>
+                      {isGeneralQuorumMet ? '✅ Constitutional Quorum Met' : '⏳ General Quorum Pending'} • {goodStandingPresentCount}/{requiredGeneralQuorum} Good Standing ({totalPresentCount} total in)
+                    </span>
+                  </div>
+                </div>
+
+                <div style={{ height: 8, borderRadius: 999, background: 'rgba(255,255,255,0.1)', overflow: 'hidden' }}>
+                  <div style={{
+                    width: `${generalQuorumPct}%`,
+                    height: '100%',
+                    borderRadius: 999,
+                    background: isGeneralQuorumMet ? '#22c55e' : '#C9A84C',
+                    transition: 'width 0.3s ease',
+                  }} />
                 </div>
               </div>
             </div>

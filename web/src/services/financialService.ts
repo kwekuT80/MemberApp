@@ -5,6 +5,13 @@ import { logFinancialChange, getRateAuditLogForYear, type AuditAction, type Enti
 import { fetchAllPaginated } from '@/lib/supabase/pagination';
 import { isSystemMember } from '@/lib/utils/ksji-logic';
 import { getCurrentProfile } from '@/lib/auth/getCurrentProfile';
+import {
+  isVoluntaryDuesPayment,
+  type CarryoverSanityReport,
+  type CarryoverDriftItem,
+  type CarryoverYearPairSummary,
+  type ExcludedAssessmentWarning,
+} from '@/lib/utils/carryoverSanity';
 
 function rateEntityUuid(year: number): string {
   const padded = String(Math.max(0, Math.min(9999, Math.trunc(year)))).padStart(4, '0');
@@ -302,20 +309,24 @@ function calcBaseRate(
 
 // ─── Assessment Generation ─────────────────────────────────────────────────
 
-export async function generateAnnualAssessments(year: number) {
-  const supabase = await createClient();
-
-  // 1. Get rates for this year
-  const { data: rates, error: ratesErr } = await supabase
+async function executeAnnualBillGeneration(
+  client: any,
+  year: number,
+  options?: { createMissingOnly?: boolean }
+) {
+  const { data: rates, error: ratesErr } = await client
     .from('annual_assessment_rates')
     .select('*')
     .eq('year', year)
-    .single();
-  if (ratesErr || !rates) throw new Error('Please set annual rates for ' + year + ' before generating bills.');
+    .maybeSingle();
 
-  // 2. Get all active members with birth year (paginated across 1000-row cap)
+  if (ratesErr) throw ratesErr;
+  if (!rates) {
+    return { missingRates: true as const, count: 0 };
+  }
+
   const members = await fetchAllPaginated((from, to) =>
-    supabase
+    client
       .from('members')
       .select('id, first_name, surname, title, date_of_birth, membership_type, status, is_deceased')
       .not('status', 'in', '("Dismissed","Transfer-Out","Deceased","System")')
@@ -330,36 +341,35 @@ export async function generateAnnualAssessments(year: number) {
     return true;
   });
 
-  // 3. Get prior year payments & assessments to calculate arrears rollover (paginated)
   const priorYear = year - 1;
-  const priorAssessments = await fetchAllPaginated((from, to) =>
-    supabase
-      .from('financial_assessments')
-      .select('member_id, arrears_brought_forward, annual_assessment')
-      .eq('year', priorYear)
-      .range(from, to)
-  );
+  const [priorAssessments, priorPayments] = await Promise.all([
+    fetchAllPaginated((from, to) =>
+      client
+        .from('financial_assessments')
+        .select('member_id, arrears_brought_forward, annual_assessment')
+        .eq('year', priorYear)
+        .range(from, to)
+    ),
+    fetchAllPaginated((from, to) =>
+      client
+        .from('financial_payments')
+        .select('member_id, amount, month')
+        .eq('assessment_year', priorYear)
+        .range(from, to)
+    ),
+  ]);
 
-  const priorPayments = await fetchAllPaginated((from, to) =>
-    supabase
-      .from('financial_payments')
-      .select('member_id, amount')
-      .eq('assessment_year', priorYear)
-      .range(from, to)
-  );
-
-  // Build prior year balance map
   const priorMap: Record<string, number> = {};
   (priorAssessments || []).forEach((a: any) => {
     priorMap[a.member_id] = parseFloat(a.arrears_brought_forward) + parseFloat(a.annual_assessment);
   });
   (priorPayments || []).forEach((p: any) => {
+    if (isVoluntaryDuesPayment(p)) return;
     if (priorMap[p.member_id] !== undefined) {
       priorMap[p.member_id] -= parseFloat(p.amount);
     }
   });
 
-  // 4. Build upsert payload
   const upsertRows = eligibleLivingMembers.map((m: any) => {
     const birthYear = m.date_of_birth ? new Date(m.date_of_birth).getFullYear() : null;
     const discount = calcAgeDiscount(birthYear, year);
@@ -375,12 +385,96 @@ export async function generateAnnualAssessments(year: number) {
     };
   });
 
-  const { error: upsertErr } = await supabase
-    .from('financial_assessments')
-    .upsert(upsertRows, { onConflict: 'member_id,year', ignoreDuplicates: false });
-  if (upsertErr) throw upsertErr;
+  let rowsToWrite = upsertRows;
+  if (options?.createMissingOnly) {
+    const existingRows = await fetchAllPaginated((from, to) =>
+      client
+        .from('financial_assessments')
+        .select('member_id')
+        .eq('year', year)
+        .range(from, to)
+    );
+    const existingSet = new Set((existingRows || []).map((r: any) => r.member_id));
+    rowsToWrite = upsertRows.filter(r => !existingSet.has(r.member_id));
+  }
 
-  return { count: upsertRows.length };
+  if (rowsToWrite.length > 0) {
+    const { error: upsertErr } = await client
+      .from('financial_assessments')
+      .upsert(rowsToWrite, {
+        onConflict: 'member_id,year',
+        ignoreDuplicates: Boolean(options?.createMissingOnly),
+      });
+    if (upsertErr) throw upsertErr;
+  }
+
+  return {
+    missingRates: false as const,
+    processed: eligibleLivingMembers.length,
+    count: rowsToWrite.length,
+  };
+}
+
+export async function generateAnnualAssessments(year: number) {
+  const auth = await assertFinancialOfficer();
+  if (!auth) throw new Error('Unauthorized: Financial Registrar or Super Admin access required.');
+  const admin = await createAdminClient();
+  const res = await executeAnnualBillGeneration(admin, year, { createMissingOnly: false });
+  if (res.missingRates) {
+    throw new Error('Please set annual rates for ' + year + ' before generating bills.');
+  }
+  return { count: res.count };
+}
+
+export async function runAutomatedBillGenerationCron(year: number) {
+  const admin = await createAdminClient();
+  try {
+    const res = await executeAnnualBillGeneration(admin, year, { createMissingOnly: true });
+    if (res.missingRates) {
+      await admin.from('bill_generation_log').insert({
+        year_generated: year,
+        members_processed: 0,
+        bills_created: 0,
+        status: 'skipped',
+        error_message: `No assessment rates configured for ${year} yet.`,
+      });
+      return {
+        success: true,
+        skipped: true,
+        year,
+        message: `Skipped: no annual assessment rates configured for ${year}.`,
+      };
+    }
+
+    await admin.from('bill_generation_log').insert({
+      year_generated: year,
+      members_processed: res.processed,
+      bills_created: res.count,
+      status: 'completed',
+      error_message: null,
+    });
+
+    return {
+      success: true,
+      skipped: false,
+      year,
+      members_processed: res.processed,
+      bills_created: res.count,
+    };
+  } catch (err: any) {
+    await admin.from('bill_generation_log').insert({
+      year_generated: year,
+      members_processed: 0,
+      bills_created: 0,
+      status: 'failed',
+      error_message: err?.message || String(err),
+    });
+    return {
+      success: false,
+      year,
+      error: err?.message || String(err),
+    };
+  }
 }
 
 // ─── Assessment Viewing & Editing ──────────────────────────────────────────
@@ -1020,5 +1114,149 @@ export async function reinstateDismissedMember(memberId: string, reinstatementDa
     return { success: true, member };
   } catch (err: any) {
     return { success: false, error: err.message || 'Error reinstating member' };
+  }
+}
+
+// ─── Automated Carryover Audit Sanity Checker ──────────────────────────────
+
+export async function getCarryoverSanityReport(): Promise<{
+  success: boolean;
+  report?: CarryoverSanityReport;
+  error?: string;
+}> {
+  const { user, profile } = await getCurrentProfile();
+  if (!user || !['registrar', 'financial_registrar', 'super_admin'].includes(profile?.role || '')) {
+    return { success: false, error: 'Unauthorized' };
+  }
+
+  try {
+    const admin = await createAdminClient();
+    const [assessments, payments, members] = await Promise.all([
+      fetchAllPaginated((from, to) =>
+        admin
+          .from('financial_assessments')
+          .select('member_id, year, arrears_brought_forward, annual_assessment')
+          .range(from, to)
+      ),
+      fetchAllPaginated((from, to) =>
+        admin
+          .from('financial_payments')
+          .select('member_id, assessment_year, amount, month')
+          .range(from, to)
+      ),
+      fetchAllPaginated((from, to) =>
+        admin
+          .from('members')
+          .select('id, title, first_name, surname, status, is_deceased')
+          .range(from, to)
+      ),
+    ]);
+
+    const assByMemberYear = new Map<string, any>();
+    const yearsSet = new Set<number>();
+    (assessments || []).forEach((a: any) => {
+      yearsSet.add(Number(a.year));
+      assByMemberYear.set(`${a.member_id}:${a.year}`, a);
+    });
+
+    const paidByMemberYear = new Map<string, number>();
+    (payments || []).forEach((p: any) => {
+      if (isVoluntaryDuesPayment(p)) return;
+      const key = `${p.member_id}:${p.assessment_year}`;
+      paidByMemberYear.set(key, (paidByMemberYear.get(key) || 0) + Number(p.amount || 0));
+    });
+
+    const yearsEvaluated = Array.from(yearsSet).sort((a, b) => a - b);
+    const yearPairs: CarryoverYearPairSummary[] = [];
+    const drifts: CarryoverDriftItem[] = [];
+    let totalMembersChecked = 0;
+
+    for (let i = 0; i < yearsEvaluated.length - 1; i++) {
+      const fromYear = yearsEvaluated[i];
+      const toYear = yearsEvaluated[i + 1];
+      let checkedCount = 0;
+      let pairDriftCount = 0;
+      let pairAbsDrift = 0;
+
+      for (const m of members || []) {
+        const a1 = assByMemberYear.get(`${m.id}:${fromYear}`);
+        const a2 = assByMemberYear.get(`${m.id}:${toYear}`);
+        if (!a1 || !a2) continue;
+
+        checkedCount++;
+        const fromStarting = Number(a1.arrears_brought_forward || 0);
+        const fromAssessment = Number(a1.annual_assessment || 0);
+        const fromPaid = Number(paidByMemberYear.get(`${m.id}:${fromYear}`) || 0);
+        const expectedNextStarting = Number((fromStarting + fromAssessment - fromPaid).toFixed(2));
+        const actualNextStarting = Number(Number(a2.arrears_brought_forward || 0).toFixed(2));
+        const drift = Number((actualNextStarting - expectedNextStarting).toFixed(2));
+
+        if (Math.abs(drift) >= 0.01) {
+          pairDriftCount++;
+          pairAbsDrift += Math.abs(drift);
+          drifts.push({
+            memberId: m.id,
+            memberName: `${m.title ? m.title + ' ' : ''}${m.first_name || ''} ${m.surname || ''}`.trim(),
+            status: m.status || 'Active',
+            fromYear,
+            toYear,
+            fromStarting,
+            fromAssessment,
+            fromPaid,
+            expectedNextStarting,
+            actualNextStarting,
+            drift,
+          });
+        }
+      }
+
+      totalMembersChecked += checkedCount;
+      yearPairs.push({
+        fromYear,
+        toYear,
+        checkedCount,
+        discrepancyCount: pairDriftCount,
+        totalAbsoluteDrift: Number(pairAbsDrift.toFixed(2)),
+      });
+    }
+
+    const excludedMemberWarnings: ExcludedAssessmentWarning[] = [];
+    const latestYear = yearsEvaluated[yearsEvaluated.length - 1];
+    if (latestYear) {
+      for (const m of members || []) {
+        const st = String(m.status || '').trim().toLowerCase();
+        const isExcluded = m.is_deceased === true || ['deceased', 'dismissed', 'transfer-out'].includes(st);
+        if (!isExcluded) continue;
+        const latestAss = assByMemberYear.get(`${m.id}:${latestYear}`);
+        if (latestAss && Number(latestAss.annual_assessment || 0) > 0) {
+          excludedMemberWarnings.push({
+            memberName: `${m.title ? m.title + ' ' : ''}${m.first_name || ''} ${m.surname || ''}`.trim(),
+            status: m.is_deceased ? 'Deceased' : m.status || 'Excluded',
+            year: latestYear,
+            annualAssessment: Number(latestAss.annual_assessment || 0),
+          });
+        }
+      }
+    }
+
+    const totalAbsoluteDrift = Number(
+      drifts.reduce((sum, d) => sum + Math.abs(d.drift), 0).toFixed(2)
+    );
+
+    return {
+      success: true,
+      report: {
+        checkedAt: new Date().toISOString(),
+        yearsEvaluated,
+        yearPairs,
+        totalMembersChecked,
+        discrepancyCount: drifts.length,
+        totalAbsoluteDrift,
+        drifts,
+        excludedMemberWarnings,
+      },
+    };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Error running carryover verification' };
   }
 }

@@ -21,8 +21,12 @@ export default function FinancialHubScreen({ navigation }) {
   const [rates, setRates] = useState(null);
 
   useEffect(() => {
+    if (!FINANCIAL_ROLES.includes(role)) {
+      setLoading(false);
+      return;
+    }
     fetchData();
-  }, []);
+  }, [role]);
 
   // Check authorization — non-financial users see "Not Authorized" message
   if (!FINANCIAL_ROLES.includes(role)) {

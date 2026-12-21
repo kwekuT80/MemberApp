@@ -16,8 +16,12 @@ const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 export async function GET(request: Request) {
   // Verify cron secret token
   const authHeader = request.headers.get('Authorization');
-  if (authHeader !== `Bearer ${CRON_SECRET}`) {
+  if (!CRON_SECRET || authHeader !== `Bearer ${CRON_SECRET}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !SUPABASE_SERVICE_KEY) {
+    return NextResponse.json({ error: 'Supabase configuration missing' }, { status: 500 });
   }
 
   try {
@@ -28,8 +32,8 @@ export async function GET(request: Request) {
         'Authorization': `Bearer ${SUPABASE_SERVICE_KEY}`,
         'Content-Type': 'application/json',
       },
-      // Timeout after 60 seconds to avoid hanging cron requests
-      signal: AbortSignal.timeout(60000),
+      // Stay safely under Vercel Hobbyist maxDuration (60s)
+      signal: AbortSignal.timeout(55000),
     });
 
     if (!response.ok) {

@@ -59,34 +59,34 @@ export async function initDb() {
     );
     CREATE TABLE IF NOT EXISTS tblChildren (
       ID INTEGER PRIMARY KEY AUTOINCREMENT,
-      MemberID INTEGER NOT NULL, ChildName TEXT,
+      MemberID TEXT NOT NULL, ChildName TEXT,
       BirthDate TEXT, BirthPlace TEXT
     );
     CREATE TABLE IF NOT EXISTS tblPositions (
       ID INTEGER PRIMARY KEY AUTOINCREMENT,
-      MemberID INTEGER NOT NULL, PositionTitle TEXT,
+      MemberID TEXT NOT NULL, PositionTitle TEXT,
       DateFrom TEXT, DateTo TEXT
     );
     CREATE TABLE IF NOT EXISTS tblEmergencyContacts (
       ID INTEGER PRIMARY KEY AUTOINCREMENT,
-      MemberID INTEGER NOT NULL, ContactName TEXT,
+      MemberID TEXT NOT NULL, ContactName TEXT,
       Relationship TEXT, Phone1 TEXT, Phone2 TEXT
     );
     CREATE TABLE IF NOT EXISTS tblMilitary (
       ID INTEGER PRIMARY KEY AUTOINCREMENT,
-      MemberID INTEGER NOT NULL UNIQUE,
+      MemberID TEXT NOT NULL UNIQUE,
       IsMilitary INTEGER DEFAULT 0,
       UniformBlessedDate TEXT, FirstUniformUseDate TEXT,
       CurrentRank TEXT, Commission TEXT
     );
     CREATE TABLE IF NOT EXISTS tblDegrees (
       ID INTEGER PRIMARY KEY AUTOINCREMENT,
-      MemberID INTEGER NOT NULL, DegreeType TEXT,
+      MemberID TEXT NOT NULL, DegreeType TEXT,
       DegreeDate TEXT, DegreePlace TEXT
     );
     CREATE TABLE IF NOT EXISTS tblSpouse (
       ID INTEGER PRIMARY KEY AUTOINCREMENT,
-      MemberID INTEGER NOT NULL UNIQUE,
+      MemberID TEXT NOT NULL UNIQUE,
       SpouseName TEXT, SpouseDOB TEXT,
       SpouseNationality TEXT, SpouseDenomination TEXT,
       SpouseIsSister INTEGER DEFAULT 0,
@@ -129,6 +129,56 @@ export async function initDb() {
   try {
     db.execSync('ALTER TABLE tblMembers ADD COLUMN birth_day INTEGER;');
   } catch (_) {}
+
+  // Migrate legacy INTEGER MemberID cache tables to TEXT (UUID) if present
+  const childCols = db.getAllSync('PRAGMA table_info(tblChildren);');
+  const memberIdCol = childCols.find(c => c.name === 'MemberID');
+  if (memberIdCol && String(memberIdCol.type).toUpperCase() === 'INTEGER') {
+    db.execSync(`
+      DROP TABLE IF EXISTS tblChildren;
+      DROP TABLE IF EXISTS tblPositions;
+      DROP TABLE IF EXISTS tblEmergencyContacts;
+      DROP TABLE IF EXISTS tblMilitary;
+      DROP TABLE IF EXISTS tblDegrees;
+      DROP TABLE IF EXISTS tblSpouse;
+      CREATE TABLE IF NOT EXISTS tblChildren (
+        ID INTEGER PRIMARY KEY AUTOINCREMENT,
+        MemberID TEXT NOT NULL, ChildName TEXT,
+        BirthDate TEXT, BirthPlace TEXT
+      );
+      CREATE TABLE IF NOT EXISTS tblPositions (
+        ID INTEGER PRIMARY KEY AUTOINCREMENT,
+        MemberID TEXT NOT NULL, PositionTitle TEXT,
+        DateFrom TEXT, DateTo TEXT
+      );
+      CREATE TABLE IF NOT EXISTS tblEmergencyContacts (
+        ID INTEGER PRIMARY KEY AUTOINCREMENT,
+        MemberID TEXT NOT NULL, ContactName TEXT,
+        Relationship TEXT, Phone1 TEXT, Phone2 TEXT
+      );
+      CREATE TABLE IF NOT EXISTS tblMilitary (
+        ID INTEGER PRIMARY KEY AUTOINCREMENT,
+        MemberID TEXT NOT NULL UNIQUE,
+        IsMilitary INTEGER DEFAULT 0,
+        UniformBlessedDate TEXT, FirstUniformUseDate TEXT,
+        CurrentRank TEXT, Commission TEXT
+      );
+      CREATE TABLE IF NOT EXISTS tblDegrees (
+        ID INTEGER PRIMARY KEY AUTOINCREMENT,
+        MemberID TEXT NOT NULL, DegreeType TEXT,
+        DegreeDate TEXT, DegreePlace TEXT
+      );
+      CREATE TABLE IF NOT EXISTS tblSpouse (
+        ID INTEGER PRIMARY KEY AUTOINCREMENT,
+        MemberID TEXT NOT NULL UNIQUE,
+        SpouseName TEXT, SpouseDOB TEXT,
+        SpouseNationality TEXT, SpouseDenomination TEXT,
+        SpouseIsSister INTEGER DEFAULT 0,
+        SpouseParish TEXT, AuxiliaryName TEXT,
+        AuxiliaryNumber TEXT, SpouseNotes TEXT
+      );
+    `);
+  }
 }
 
 export function dbQuery(sql, params = []) {

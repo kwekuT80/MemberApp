@@ -19,8 +19,12 @@ export default function ViewMemberFinancialsScreen({ navigation }) {
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
+    if (!FINANCIAL_ROLES.includes(role)) {
+      setLoading(false);
+      return;
+    }
     fetchMembers();
-  }, []);
+  }, [role]);
 
   // Check authorization — non-financial users see "Not Authorized" message
   if (!FINANCIAL_ROLES.includes(role)) {

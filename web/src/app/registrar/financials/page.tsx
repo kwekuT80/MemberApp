@@ -3,8 +3,9 @@ export const dynamic = 'force-dynamic';
 import { requireFinancialRegistrar } from '@/lib/auth/requireFinancialRegistrar';
 import RegistrarShell from '@/components/layout/RegistrarShell';
 import Link from 'next/link';
-import { getAssessmentsForYear, getPaymentsForYear } from '@/services/financialService';
+import { getAssessmentsForYear, getPaymentsForYear, getCarryoverSanityReport } from '@/services/financialService';
 import ActionCard from '@/components/financials/ActionCard';
+import CarryoverSanityCard from '@/components/financials/CarryoverSanityCard';
 
 export default async function FinancialsHubPage() {
   await requireFinancialRegistrar();
@@ -12,13 +13,18 @@ export default async function FinancialsHubPage() {
 
   let assessments: any[] = [];
   let payments: any[] = [];
+  let sanityReport: any = null;
   let setupRequired = false;
 
   try {
-    [assessments, payments] = await Promise.all([
+    const [assData, payData, sanityRes] = await Promise.all([
       getAssessmentsForYear(currentYear),
       getPaymentsForYear(currentYear),
+      getCarryoverSanityReport(),
     ]);
+    assessments = assData;
+    payments = payData;
+    sanityReport = sanityRes?.report || null;
   } catch (err: any) {
     // Tables likely don't exist yet — show setup prompt instead of crashing
     setupRequired = true;
@@ -87,6 +93,8 @@ export default async function FinancialsHubPage() {
           hint="Aging Report →"
         />
       </div>
+
+      <CarryoverSanityCard initialReport={sanityReport} />
 
       <div className="grid-cols-3" style={{ marginBottom: 32 }}>
         <ActionCard href="/registrar/financials/breakdown" icon="📈" title="Monthly & Yearly Subtotals" description="Full multi-year comparison and month-by-month collection subtotals for Annual Dues assessments and Welfare contributions." buttonText="View Subtotals →" buttonBg="#0F172A" textColor="#FDE047" borderColor="#FDE047" />
