@@ -56,7 +56,7 @@ export default async function BroadcastComposerPage() {
   // 4. Fetch financial summaries
   let financialMap = new Map<string, any>();
   try {
-    const summaries = await getAllMemberSummaries();
+    const summaries = await getAllMemberSummaries({ year: new Date().getFullYear() });
     summaries.forEach((s: any) => {
       financialMap.set(s.id || s.member_id, s);
     });

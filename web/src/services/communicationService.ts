@@ -643,9 +643,11 @@ export async function broadcastMeetingNotice({
 export async function broadcastFinancialStatements({
   channel = 'both',
   target = 'outstanding_only',
+  year,
 }: {
   channel: 'sms' | 'email' | 'both';
   target?: 'outstanding_only' | 'all_active';
+  year?: number;
 }): Promise<{
   success: boolean;
   totalQueued: number;
@@ -655,8 +657,9 @@ export async function broadcastFinancialStatements({
   queueTableMissing?: boolean;
   message: string;
 }> {
-  // Fetch summaries
-  const summaries = await getAllMemberSummaries();
+  const statementYear = year || new Date().getFullYear();
+  // Fetch single-year summaries so statements clearly show Prior Arrears/(Credit) B/F + Annual Dues - Paid = Balance
+  const summaries = await getAllMemberSummaries({ year: statementYear });
 
   // Filter out deceased, dismissed, system members
   let targetSummaries = summaries.filter(m => {
@@ -681,9 +684,12 @@ export async function broadcastFinancialStatements({
   targetSummaries.forEach(m => {
     variablesMap[m.id] = {
       memberName: m.full_name,
-      assessed: m.total_assessed,
-      paid: m.total_paid,
-      balance: m.outstanding_balance,
+      year: m.statement_year || statementYear,
+      arrearsBF: m.arrears_brought_forward ?? 0,
+      annualBilled: m.annual_assessment ?? m.total_assessed,
+      assessed: m.year_total_assessed ?? m.total_assessed,
+      paid: m.year_paid ?? m.total_paid,
+      balance: m.year_outstanding ?? m.outstanding_balance,
       statementDate: asOfDate,
     };
   });
@@ -742,11 +748,14 @@ export async function broadcastFinancialStatements({
 export async function sendSingleMemberStatement({
   memberId,
   channel = 'sms',
+  year,
 }: {
   memberId: string;
   channel: 'sms' | 'email' | 'both';
+  year?: number;
 }): Promise<{ success: boolean; message: string }> {
-  const summaries = await getAllMemberSummaries();
+  const statementYear = year || new Date().getFullYear();
+  const summaries = await getAllMemberSummaries({ year: statementYear });
   const summary = summaries.find(s => s.id === memberId);
 
   if (!summary) {
@@ -755,9 +764,12 @@ export async function sendSingleMemberStatement({
 
   const vars: TemplateVariables = {
     memberName: summary.full_name,
-    assessed: summary.total_assessed,
-    paid: summary.total_paid,
-    balance: summary.outstanding_balance,
+    year: summary.statement_year || statementYear,
+    arrearsBF: summary.arrears_brought_forward ?? 0,
+    annualBilled: summary.annual_assessment ?? summary.total_assessed,
+    assessed: summary.year_total_assessed ?? summary.total_assessed,
+    paid: summary.year_paid ?? summary.total_paid,
+    balance: summary.year_outstanding ?? summary.outstanding_balance,
     statementDate: formatDisplayDate(new Date().toISOString()),
   };
 

@@ -33,28 +33,65 @@ export function renderMessageTemplate(
 
   switch (templateId) {
     case 'financial_statement': {
+      const hasBreakdown =
+        variables.arrearsBF !== undefined && variables.annualBilled !== undefined;
+      const stmtYear = Number(variables.year || new Date().getFullYear());
+      const bfNum = Number(variables.arrearsBF || 0);
+      const annualNum = Number(variables.annualBilled || 0);
+      const paidNum = Number(variables.paid || 0);
+      const balNum = Number(variables.balance || 0);
+
+      const fmtMoney = (n: number) =>
+        Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
       const assessed = Number(variables.assessed || 0).toLocaleString('en-US', {
         minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
       });
-      const paid = Number(variables.paid || 0).toLocaleString('en-US', {
-        minimumFractionDigits: 2,
-      });
-      const balance = Number(variables.balance || 0).toLocaleString('en-US', {
-        minimumFractionDigits: 2,
-      });
+      const paid = fmtMoney(paidNum);
+      const balance =
+        balNum < 0 ? `(GHS ${fmtMoney(balNum)}) Credit` : `GHS ${fmtMoney(balNum)}`;
+      const bfText =
+        bfNum > 0
+          ? `GHS ${fmtMoney(bfNum)} (Arrears)`
+          : bfNum < 0
+          ? `(GHS ${fmtMoney(bfNum)}) (Credit)`
+          : 'GHS 0.00';
       const asOf = variables.statementDate || formatDisplayDate(new Date().toISOString());
 
       return {
-        subject: `KSJI St. John Dues & Assessment Statement - ${name}`,
+        subject: hasBreakdown
+          ? `KSJI 500 ${stmtYear} Dues Statement - ${name}`
+          : `KSJI St. John Dues & Assessment Statement - ${name}`,
         html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px; background-color: #ffffff;">
             <div style="text-align: center; border-bottom: 2px solid #800020; padding-bottom: 15px; margin-bottom: 20px;">
               <h2 style="color: #800020; margin: 0;">Knights of St. John International</h2>
-              <h4 style="color: #4a5568; margin: 5px 0 0 0;">Commandery No. 500 &mdash; Financial Statement</h4>
+              <h4 style="color: #4a5568; margin: 5px 0 0 0;">Commandery No. 500 &mdash; ${hasBreakdown ? `${stmtYear} Financial Statement` : 'Financial Statement'}</h4>
             </div>
             <p>Dear <strong>${name}</strong>,</p>
-            <p>Here is your dues and assessment ledger standing as of <strong>${asOf}</strong>:</p>
+            <p>Here is your ${hasBreakdown ? `<strong>${stmtYear}</strong> annual dues breakdown` : 'dues and assessment ledger standing'} as of <strong>${asOf}</strong>:</p>
             <table style="width: 100%; border-collapse: collapse; margin: 20px 0; background-color: #f8fafc;">
+              ${
+                hasBreakdown
+                  ? `
+              <tr>
+                <td style="padding: 10px; border: 1px solid #e2e8f0;">${bfNum < 0 ? 'Prior Credit Brought Forward:' : `Prior Arrears Brought Forward (from ${stmtYear - 1}):`}</td>
+                <td style="padding: 10px; border: 1px solid #e2e8f0; text-align: right; font-weight: bold; color: ${bfNum < 0 ? '#16a34a' : bfNum > 0 ? '#b91c1c' : '#475569'};">${bfText}</td>
+              </tr>
+              <tr>
+                <td style="padding: 10px; border: 1px solid #e2e8f0;">${stmtYear} Annual Dues Billed:</td>
+                <td style="padding: 10px; border: 1px solid #e2e8f0; text-align: right; font-weight: bold;">GHS ${fmtMoney(annualNum)}</td>
+              </tr>
+              <tr style="background-color: #eef2ff;">
+                <td style="padding: 10px; border: 1px solid #e2e8f0; font-weight: bold;">Total Obligation (${stmtYear}):</td>
+                <td style="padding: 10px; border: 1px solid #e2e8f0; text-align: right; font-weight: bold;">GHS ${assessed}</td>
+              </tr>
+              <tr>
+                <td style="padding: 10px; border: 1px solid #e2e8f0;">Less: Payments Credited (${stmtYear}):</td>
+                <td style="padding: 10px; border: 1px solid #e2e8f0; text-align: right; font-weight: bold; color: #16a34a;">GHS ${paid}</td>
+              </tr>`
+                  : `
               <tr>
                 <td style="padding: 10px; border: 1px solid #e2e8f0;">Total Assessed:</td>
                 <td style="padding: 10px; border: 1px solid #e2e8f0; text-align: right; font-weight: bold;">GHS ${assessed}</td>
@@ -62,14 +99,15 @@ export function renderMessageTemplate(
               <tr>
                 <td style="padding: 10px; border: 1px solid #e2e8f0;">Total Paid / Credited:</td>
                 <td style="padding: 10px; border: 1px solid #e2e8f0; text-align: right; font-weight: bold; color: #16a34a;">GHS ${paid}</td>
-              </tr>
-              <tr style="background-color: #fef2f2;">
-                <td style="padding: 10px; border: 1px solid #e2e8f0; font-weight: bold; color: #991b1b;">Outstanding Balance:</td>
-                <td style="padding: 10px; border: 1px solid #e2e8f0; text-align: right; font-weight: bold; color: #991b1b;">GHS ${balance}</td>
+              </tr>`
+              }
+              <tr style="background-color: ${balNum > 0 ? '#fef2f2' : '#f0fdf4'};">
+                <td style="padding: 10px; border: 1px solid #e2e8f0; font-weight: bold; color: ${balNum > 0 ? '#991b1b' : '#166534'};">${balNum < 0 ? 'Credit Balance:' : 'Outstanding Balance:'}</td>
+                <td style="padding: 10px; border: 1px solid #e2e8f0; text-align: right; font-weight: bold; color: ${balNum > 0 ? '#991b1b' : '#166534'};">${balance}</td>
               </tr>
             </table>
             <p style="font-size: 0.9em; color: #64748b;">
-              Please arrange with the Financial Registrar or via Mobile Money to settle your account promptly. Thank you for your continued commitment and fraternity.
+              Please arrange with the Financial Registrar or via Mobile Money to settle any outstanding balance promptly. Thank you for your continued commitment and fraternity.
             </p>
             <p style="margin-top: 25px; border-top: 1px solid #e2e8f0; padding-top: 15px; color: #475569;">
               Fraternally,<br/>
@@ -78,7 +116,9 @@ export function renderMessageTemplate(
             </p>
           </div>
         `,
-        text: `KSJI Commandery No. 500 Statement (${asOf})\nDear ${name},\nAssessed: GHS ${assessed}\nPaid: GHS ${paid}\nBalance Due: GHS ${balance}\nPlease settle with the Fin Registrar. Fraternally, KSJI 500.`,
+        text: hasBreakdown
+          ? `KSJI 500 (${stmtYear} Statement, ${asOf})\nDear ${name},\nB/F Arrears/Credit: ${bfText}\n${stmtYear} Billed: GHS ${fmtMoney(annualNum)}\nPaid (${stmtYear}): GHS ${paid}\nBalance Due: ${balance}\nPlease settle with Fin. Registrar. Fraternally, KSJI 500.`
+          : `KSJI Commandery No. 500 Statement (${asOf})\nDear ${name},\nAssessed: GHS ${assessed}\nPaid: GHS ${paid}\nBalance Due: ${balance}\nPlease settle with the Fin Registrar. Fraternally, KSJI 500.`,
       };
     }
 

@@ -357,16 +357,22 @@ export default function AnnualDuesStatement({
             gap: 10
           }}>
             <div style={{
-              background: '#FFFFFF',
-              border: '1px solid #CBD5E1',
+              background: financial.lastYearArrears < 0 ? '#F0FDF4' : '#FFFFFF',
+              border: `1px solid ${financial.lastYearArrears < 0 ? '#BBF7D0' : '#CBD5E1'}`,
               borderRadius: 8,
               padding: '10px 14px'
             }}>
-              <div style={{ fontSize: 11, color: '#64748B', fontWeight: 600 }}>Arrears Brought Forward</div>
-              <div style={{ fontSize: 15, fontWeight: 800, color: '#0F172A', marginTop: 2 }}>
-                {formatCurrency(financial.lastYearArrears)}
+              <div style={{ fontSize: 11, color: financial.lastYearArrears < 0 ? '#166534' : '#64748B', fontWeight: 600 }}>
+                {financial.lastYearArrears < 0 ? 'Credit Brought Forward' : 'Arrears Brought Forward'}
               </div>
-              <div style={{ fontSize: 10, color: '#94A3B8', marginTop: 1 }}>Starting Balance (Jan 1)</div>
+              <div style={{ fontSize: 15, fontWeight: 800, color: financial.lastYearArrears < 0 ? '#15803D' : financial.lastYearArrears > 0 ? '#B91C1C' : '#0F172A', marginTop: 2 }}>
+                {financial.lastYearArrears < 0
+                  ? `(${formatCurrency(Math.abs(financial.lastYearArrears))})`
+                  : formatCurrency(financial.lastYearArrears)}
+              </div>
+              <div style={{ fontSize: 10, color: '#94A3B8', marginTop: 1 }}>
+                Starting {financial.lastYearArrears < 0 ? 'Credit' : 'Balance'} (Jan 1)
+              </div>
             </div>
 
             <div style={{

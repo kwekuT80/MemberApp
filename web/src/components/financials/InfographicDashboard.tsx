@@ -197,12 +197,13 @@ export default function InfographicDashboard({
     [analytics]
   );
 
-  const infoMemberIdSet = useMemo(() => new Set(infoMembers.map(m => m.id)), [infoMembers]);
+  const summaryMemberIdSet = useMemo(() => new Set(summaries.map(m => m.id)), [summaries]);
   const filteredBillingDetails = useMemo(() => {
     const all = analytics?.billingDetails || [];
-    const matched = all.filter(b => infoMemberIdSet.has(b.memberId));
+    // Use full summaries set (not infoMemberIdSet) so 80+ 100%-exempt seniors remain represented in Charts 11 & 12
+    const matched = all.filter(b => summaryMemberIdSet.has(b.memberId));
     return matched.length > 0 ? matched : all;
-  }, [analytics, infoMemberIdSet]);
+  }, [analytics, summaryMemberIdSet]);
 
   const composition = useMemo(() => {
     const totalArrearsBF = filteredBillingDetails.reduce((s, b) => s + b.arrearsBF, 0);
@@ -953,7 +954,7 @@ export default function InfographicDashboard({
     const maxCount = Math.max(...ageBrackets.map(b => b.count), 1);
     const totalRelief = ageBrackets.reduce((s, b) => s + b.discountRelief, 0);
     const seniorCount = ageBrackets
-      .filter(b => b.discountLabel !== 'Full Rate (0% Off)')
+      .filter(b => !b.discountLabel.startsWith('Full Rate'))
       .reduce((s, b) => s + b.count, 0);
 
     return (

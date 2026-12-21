@@ -66,9 +66,12 @@ export default function BroadcastStatementsModal({
       email: m.email || null,
       variables: {
         memberName: m.full_name || 'Brother',
-        assessed: m.total_assessed,
-        paid: m.total_paid,
-        balance: m.outstanding_balance,
+        year: m.statement_year || new Date().getFullYear(),
+        arrearsBF: m.arrears_brought_forward ?? 0,
+        annualBilled: m.annual_assessment ?? m.total_assessed,
+        assessed: m.year_total_assessed ?? m.total_assessed,
+        paid: m.year_paid ?? m.total_paid,
+        balance: m.year_outstanding ?? m.outstanding_balance,
         statementDate: asOfDate,
       },
     }));

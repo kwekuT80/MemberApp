@@ -730,7 +730,7 @@ export async function downloadInfographicCardPng(
     const maxCount = Math.max(...data.ageBrackets.map(b => b.count), 1);
     const totalRelief = data.ageBrackets.reduce((s, b) => s + b.discountRelief, 0);
     const seniorCount = data.ageBrackets
-      .filter(b => b.discountLabel !== 'Full Rate')
+      .filter(b => !b.discountLabel.startsWith('Full Rate'))
       .reduce((s, b) => s + b.count, 0);
 
     data.ageBrackets.forEach((b, idx) => {

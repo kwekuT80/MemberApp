@@ -8,7 +8,10 @@ interface SummaryMember {
   id: string;
   full_name: string;
   phone_number?: string;
+  phone?: string;
   email?: string;
+  arrears_brought_forward?: number;
+  annual_assessment?: number;
   total_assessed: string | number;
   total_paid: string | number;
   outstanding_balance: string | number;
@@ -18,10 +21,13 @@ interface SummaryMember {
 interface FinancialSummaryExportButtonsProps {
   summaries: SummaryMember[];
   totalAssessed: number;
+  totalAnnualBilled?: number;
+  totalPriorArrearsBF?: number;
   totalPaid: number;
   totalOutstanding: number;
   delinquentCount: number;
   collectionRate: number;
+  selectedYear?: number | 'all';
 }
 
 function getStatusLabel(m: any) {
@@ -40,37 +46,72 @@ function getStatusLabel(m: any) {
 }
 
 export default function FinancialSummaryExportButtons({
-  // Component
-
   summaries,
   totalAssessed,
+  totalAnnualBilled = totalAssessed,
+  totalPriorArrearsBF = 0,
   totalPaid,
   totalOutstanding,
   delinquentCount,
-  collectionRate
+  collectionRate,
+  selectedYear = 'all',
 }: FinancialSummaryExportButtonsProps) {
+  const isSingleYear = typeof selectedYear === 'number';
+  const yearLabel = isSingleYear ? String(selectedYear) : 'All Years';
+
+  const fmtSigned = (val: number) =>
+    val < 0
+      ? `(₵${Math.abs(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`
+      : `₵${val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
   const downloadCSV = () => {
     if (!summaries.length) return;
 
-    const headers = [
-      'Brother\'s Name',
-      'Phone Number',
-      'Email',
-      'Total Assessed (₵)',
-      'Total Paid (₵)',
-      'Outstanding Balance (₵)',
-      'Payment Status'
-    ];
+    const headers = isSingleYear
+      ? [
+          "Brother's Name",
+          'Phone Number',
+          'Email',
+          'Arrears / (Credit) B/F (₵)',
+          `${yearLabel} Billed (₵)`,
+          `Total Due ${yearLabel} (₵)`,
+          `${yearLabel} Paid (₵)`,
+          'Outstanding Balance (₵)',
+          'Payment Status',
+        ]
+      : [
+          "Brother's Name",
+          'Phone Number',
+          'Email',
+          'Total Assessed (₵)',
+          'Total Paid (₵)',
+          'Outstanding Balance (₵)',
+          'Payment Status',
+        ];
 
-    const rows = summaries.map(m => [
-      m.full_name || '',
-      m.phone_number || '',
-      m.email || '',
-      parseFloat(m.total_assessed as string || '0').toFixed(2),
-      parseFloat(m.total_paid as string || '0').toFixed(2),
-      parseFloat(m.outstanding_balance as string || '0').toFixed(2),
-      getStatusLabel(m)
-    ]);
+    const rows = summaries.map(m =>
+      isSingleYear
+        ? [
+            m.full_name || '',
+            m.phone_number || m.phone || '',
+            m.email || '',
+            Number(m.arrears_brought_forward || 0).toFixed(2),
+            Number(m.annual_assessment || 0).toFixed(2),
+            parseFloat((m.total_assessed as string) || '0').toFixed(2),
+            parseFloat((m.total_paid as string) || '0').toFixed(2),
+            parseFloat((m.outstanding_balance as string) || '0').toFixed(2),
+            getStatusLabel(m),
+          ]
+        : [
+            m.full_name || '',
+            m.phone_number || m.phone || '',
+            m.email || '',
+            parseFloat((m.total_assessed as string) || '0').toFixed(2),
+            parseFloat((m.total_paid as string) || '0').toFixed(2),
+            parseFloat((m.outstanding_balance as string) || '0').toFixed(2),
+            getStatusLabel(m),
+          ]
+    );
 
     const csvContent = [
       headers.join(','),
@@ -81,7 +122,7 @@ export default function FinancialSummaryExportButtons({
     const link = document.createElement('a');
     const url = URL.createObjectURL(blob);
     link.setAttribute('href', url);
-    link.setAttribute('download', `financial_summaries_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('download', `financial_summaries_${isSingleYear ? yearLabel : 'all'}_${new Date().toISOString().split('T')[0]}.csv`);
     link.style.visibility = 'hidden';
     document.body.appendChild(link);
     link.click();
@@ -96,6 +137,8 @@ export default function FinancialSummaryExportButtons({
     }
 
     const rowsHtml = summaries.map(m => {
+      const bf = Number(m.arrears_brought_forward || 0);
+      const billed = Number(m.annual_assessment || 0);
       const balance = parseFloat(m.outstanding_balance as string || '0');
       const statusLabel = getStatusLabel(m);
       const statusColor = statusLabel.startsWith('Exempt')
@@ -114,10 +157,15 @@ export default function FinancialSummaryExportButtons({
             <strong>${m.full_name}</strong>
             <div style="font-size: 9px; color: #64748b; margin-top: 2px;">ID: ${m.id.substring(0, 8).toUpperCase()}</div>
           </td>
-          <td>${m.phone_number || '—'}<br/><span style="font-size: 11px; color: #64748b;">${m.email || '—'}</span></td>
-          <td style="text-align: right; font-weight: 600;">₵${parseFloat(m.total_assessed as string || '0').toFixed(2)}</td>
+          <td>${m.phone_number || m.phone || '—'}<br/><span style="font-size: 11px; color: #64748b;">${m.email || '—'}</span></td>
+          ${
+            isSingleYear
+              ? `<td style="text-align: right; font-weight: 600; color: ${bf > 0 ? '#b91c1c' : bf < 0 ? '#15803d' : '#64748b'};">${fmtSigned(bf)}</td>
+                 <td style="text-align: right; font-weight: 600;">₵${billed.toFixed(2)}</td>`
+              : `<td style="text-align: right; font-weight: 600;">₵${parseFloat(m.total_assessed as string || '0').toFixed(2)}</td>`
+          }
           <td style="text-align: right; font-weight: 600; color: #16a34a;">₵${parseFloat(m.total_paid as string || '0').toFixed(2)}</td>
-          <td style="text-align: right; font-weight: 700; color: ${balance > 0 ? '#d97706' : '#16a34a'};">₵${balance.toFixed(2)}</td>
+          <td style="text-align: right; font-weight: 700; color: ${balance > 0 ? '#d97706' : '#16a34a'};">${fmtSigned(balance)}</td>
           <td style="text-align: center;"><span style="color: ${statusColor}; font-weight: 700;">${statusLabel}</span></td>
         </tr>
       `;
@@ -151,24 +199,24 @@ export default function FinancialSummaryExportButtons({
         <body onload="window.print(); window.onafterprint = function() { window.close(); }">
           <div class="report-header">
             <h1>Knights of St. John International</h1>
-            <p>Member Financial Summaries — Generated ${formatDisplayDate(new Date().toISOString())}</p>
+            <p>${isSingleYear ? `${yearLabel} ` : 'Cumulative '}Member Financial Summaries — Generated ${formatDisplayDate(new Date().toISOString())}</p>
           </div>
           
           <div class="summary-cards">
             <div class="card">
-              <h3>Total Assessed</h3>
-              <div class="val">₵${totalAssessed.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+              <h3>${isSingleYear ? `${yearLabel} Billed (+B/F: ${fmtSigned(totalPriorArrearsBF)})` : 'Total Assessed'}</h3>
+              <div class="val">₵${(isSingleYear ? totalAnnualBilled : totalAssessed).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
             </div>
             <div class="card">
-              <h3>Total Collected (${collectionRate.toFixed(1)}%)</h3>
+              <h3>${isSingleYear ? `${yearLabel} Collected` : 'Total Collected'} (${collectionRate.toFixed(1)}%)</h3>
               <div class="val" style="color: #16a34a;">₵${totalPaid.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
             </div>
             <div class="card">
-              <h3>Outstanding</h3>
-              <div class="val" style="color: #d97706;">₵${totalOutstanding.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+              <h3>Net Outstanding</h3>
+              <div class="val" style="color: #d97706;">${fmtSigned(totalOutstanding)}</div>
             </div>
             <div class="card">
-              <h3>Delinquent Members</h3>
+              <h3>Delinquent (${yearLabel})</h3>
               <div class="val" style="color: #dc2626;">${delinquentCount}</div>
             </div>
           </div>
@@ -178,8 +226,13 @@ export default function FinancialSummaryExportButtons({
               <tr>
                 <th>Brother Name</th>
                 <th>Contact Info</th>
-                <th style="text-align: right">Assessed</th>
-                <th style="text-align: right">Paid</th>
+                ${
+                  isSingleYear
+                    ? `<th style="text-align: right">Arrears/(Credit) B/F</th>
+                       <th style="text-align: right">${yearLabel} Billed</th>`
+                    : `<th style="text-align: right">Assessed</th>`
+                }
+                <th style="text-align: right">${isSingleYear ? `${yearLabel} Paid` : 'Paid'}</th>
                 <th style="text-align: right">Outstanding</th>
                 <th style="text-align: center">Status</th>
               </tr>

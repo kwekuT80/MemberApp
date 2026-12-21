@@ -659,17 +659,33 @@ export async function getActiveMembers() {
 
 // ─── Member Financial Summaries ─────────────────────────────────────────────
 
+export async function getAvailableAssessmentYears(): Promise<number[]> {
+  const supabase = await createClient();
+  const rows = await fetchAllPaginated((from, to) =>
+    supabase
+      .from('financial_assessments')
+      .select('year')
+      .range(from, to)
+  );
+  const yearSet = new Set<number>([new Date().getFullYear()]);
+  for (const r of rows || []) {
+    if (r?.year) yearSet.add(Number(r.year));
+  }
+  return Array.from(yearSet).sort((a, b) => b - a);
+}
+
 export async function getAllMemberSummaries(filters?: {
   status?: string;
   search?: string;
+  year?: number | 'all';
 }) {
   const supabase = await createClient();
 
-  // Paginated query for all financial_payments to compute actual non-voluntary dues paid per member
+  // Paginated query for all financial_payments to compute actual non-voluntary dues paid per member (all years + by year)
   const allPaymentsRows = await fetchAllPaginated((from, to) =>
     supabase
       .from('financial_payments')
-      .select('member_id, amount, month')
+      .select('member_id, amount, month, assessment_year')
       .range(from, to)
   );
 
@@ -681,10 +697,17 @@ export async function getAllMemberSummaries(filters?: {
   };
 
   const duesPaidByMember: Record<string, number> = {};
+  const duesPaidByMemberYear: Record<string, number> = {};
   for (const p of allPaymentsRows || []) {
     if (!isVoluntaryPayment(p)) {
       const mid = p.member_id;
-      duesPaidByMember[mid] = (duesPaidByMember[mid] || 0) + parseFloat(p.amount || 0);
+      const amt = parseFloat(p.amount || 0);
+      duesPaidByMember[mid] = (duesPaidByMember[mid] || 0) + amt;
+      const yr = Number(p.assessment_year || 0);
+      if (yr > 0) {
+        const yKey = `${mid}:${yr}`;
+        duesPaidByMemberYear[yKey] = (duesPaidByMemberYear[yKey] || 0) + amt;
+      }
     }
   }
 
@@ -703,19 +726,28 @@ export async function getAllMemberSummaries(filters?: {
     return !name.includes('system account') && !name.includes('operational outflows') && !name.includes('welfare account (operational') && !name.includes('commandery welfare account') && !name.includes('fictitious');
   });
 
-  // Paginated query for financial_assessments
+  // Paginated query for financial_assessments (includes year, arrears_brought_forward, and annual_assessment)
   const assessmentRows = await fetchAllPaginated((from, to) =>
     supabase
       .from('financial_assessments')
-      .select('member_id, annual_assessment')
+      .select('member_id, year, arrears_brought_forward, annual_assessment')
       .range(from, to)
   );
 
-  // Sum annual_assessment (excluding arrears_brought_forward) per member
+  // Sum annual_assessment (excluding arrears_brought_forward) per member, plus index per (member, year)
   const annualSumByMember: Record<string, number> = {};
+  const assessmentByMemberYear: Record<string, { arrearsBF: number; annualAssessment: number }> = {};
   for (const a of assessmentRows || []) {
     const id = a.member_id;
-    annualSumByMember[id] = (annualSumByMember[id] || 0) + parseFloat(a.annual_assessment || 0);
+    const annual = parseFloat(a.annual_assessment || 0);
+    const bf = parseFloat(a.arrears_brought_forward || 0);
+    annualSumByMember[id] = (annualSumByMember[id] || 0) + annual;
+    if (a.year) {
+      assessmentByMemberYear[`${id}:${Number(a.year)}`] = {
+        arrearsBF: bf,
+        annualAssessment: annual,
+      };
+    }
   }
 
   // Fetch date_of_birth for members to evaluate Senior 80+ Exemption
@@ -732,20 +764,46 @@ export async function getAllMemberSummaries(filters?: {
   }
 
   const currentYear = new Date().getFullYear();
+  const targetYear = typeof filters?.year === 'number' && !isNaN(filters.year) ? filters.year : null;
+  const evalYear = targetYear ?? currentYear;
 
   // Calculate actual dues paid, net outstanding, and accurate status per member
   const resultRows = actualSummaryRows.map((row: any) => {
     const memberId = row.member_id ?? row.id;
-    const totalAssessed = parseFloat(row.total_assessed || 0);
-    const actualDuesPaid = duesPaidByMember[memberId] ?? 0;
-    const netOutstanding = totalAssessed - actualDuesPaid;
     const isDeceased = row.is_deceased === true || String(row.status || '').toLowerCase() === 'deceased' || Boolean(row.date_of_death);
     const isArchivedInactive = ['dismissed', 'transfer-out', 'transferred'].includes(String(row.status || '').toLowerCase()) || Boolean(row.date_of_dismissal) || Boolean(row.transfer_to);
 
     const dob = dobMap[memberId] || row.date_of_birth;
     const birthYear = dob ? new Date(dob).getFullYear() : null;
-    const age = birthYear ? currentYear - birthYear : 0;
+    const age = birthYear ? evalYear - birthYear : 0;
     const isSeniorExempt = age >= 80;
+
+    const yearAss = assessmentByMemberYear[`${memberId}:${evalYear}`];
+    const yearArrearsBF = yearAss ? yearAss.arrearsBF : 0;
+    const yearAnnualBilled = yearAss ? yearAss.annualAssessment : 0;
+    const yearPaid = duesPaidByMemberYear[`${memberId}:${evalYear}`] ?? 0;
+    const yearTotalDue = yearArrearsBF + yearAnnualBilled;
+    const yearBalance = yearTotalDue - yearPaid;
+
+    let totalAssessed: number;
+    let actualDuesPaid: number;
+    let netOutstanding: number;
+    let annualAssessmentSumForView: number;
+
+    if (targetYear !== null) {
+      totalAssessed = yearTotalDue;
+      actualDuesPaid = yearPaid;
+      netOutstanding = yearBalance;
+      annualAssessmentSumForView =
+        yearAnnualBilled > 0 || yearArrearsBF > 0 || yearPaid > 0
+          ? yearAnnualBilled + Math.max(0, yearArrearsBF)
+          : 0;
+    } else {
+      totalAssessed = parseFloat(row.total_assessed || 0);
+      actualDuesPaid = duesPaidByMember[memberId] ?? 0;
+      netOutstanding = totalAssessed - actualDuesPaid;
+      annualAssessmentSumForView = annualSumByMember[memberId] ?? 0;
+    }
 
     let paymentStatus = 'delinquent';
     if (isDeceased) {
@@ -754,7 +812,11 @@ export async function getAllMemberSummaries(filters?: {
       paymentStatus = 'exempt_archived';
     } else if (isSeniorExempt) {
       paymentStatus = 'exempt_senior';
-    } else if (totalAssessed <= 0) {
+    } else if (
+      targetYear !== null
+        ? !yearAss && yearPaid <= 0
+        : totalAssessed <= 0
+    ) {
       paymentStatus = 'unassessed_new';
     } else if (netOutstanding <= 0) {
       paymentStatus = 'fully_paid';
@@ -769,17 +831,26 @@ export async function getAllMemberSummaries(filters?: {
       date_of_birth: dob,
       age,
       is_senior_exempt: isSeniorExempt,
+      selected_year: targetYear ?? 'all',
+      statement_year: evalYear,
+      arrears_brought_forward: yearArrearsBF,
+      annual_assessment: yearAnnualBilled,
+      year_total_assessed: yearTotalDue,
+      year_paid: yearPaid,
+      year_outstanding: yearBalance,
+      total_assessed: totalAssessed,
       total_paid: actualDuesPaid,
       outstanding_balance: netOutstanding,
       payment_status: paymentStatus,
-      annual_assessment_sum: annualSumByMember[memberId] ?? 0,
+      annual_assessment_sum: annualAssessmentSumForView,
     };
   });
 
-  // Apply optional status filter
+  // Apply optional status filter (normalize 'paid' alias to 'fully_paid')
   let finalRows = resultRows;
   if (filters?.status) {
-    finalRows = finalRows.filter((r: any) => r.payment_status === filters.status);
+    const normalizedFilter = filters.status === 'paid' ? 'fully_paid' : filters.status;
+    finalRows = finalRows.filter((r: any) => r.payment_status === normalizedFilter);
   }
 
   // Sort by net outstanding balance DESC
@@ -1296,19 +1367,44 @@ export async function getInfographicAnalytics(year: number): Promise<Infographic
     count: 0,
   }));
 
+  const FULL_MONTHS = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+
   (payments || []).forEach((p: any) => {
     if (isVoluntaryDuesPayment(p)) return;
-    let mIdx = 0;
-    const isoMatch = String(p.payment_date || '').match(/^(\d{4})-(\d{2})/);
-    if (isoMatch) {
-      mIdx = Math.max(0, Math.min(11, Number(isoMatch[2]) - 1));
-    } else if (p.payment_date) {
-      const dt = new Date(p.payment_date);
-      if (!isNaN(dt.getTime())) mIdx = dt.getMonth();
-    } else if (p.month) {
-      const found = SHORT_MONTHS.findIndex(sm => String(p.month).toLowerCase().startsWith(sm.toLowerCase()));
-      if (found >= 0) mIdx = found;
+    let mIdx = -1;
+
+    // 1. Always prioritize p.month (matching BreakdownClient normalizeMonth) so batch-dated historical imports keep their ledger month
+    if (p.month) {
+      const clean = String(p.month).trim().toLowerCase();
+      for (let i = 0; i < SHORT_MONTHS.length; i++) {
+        if (clean.startsWith(SHORT_MONTHS[i].toLowerCase()) || clean.startsWith(FULL_MONTHS[i].toLowerCase())) {
+          mIdx = i;
+          break;
+        }
+      }
+      if (mIdx < 0) {
+        const parsedNum = parseInt(clean, 10);
+        if (!isNaN(parsedNum) && parsedNum >= 1 && parsedNum <= 12) {
+          mIdx = parsedNum - 1;
+        }
+      }
     }
+
+    // 2. Fall back to p.payment_date only when p.month is non-month text (e.g. "Annual Assessment", "Arrears Recovery")
+    if (mIdx < 0) {
+      const isoMatch = String(p.payment_date || '').match(/^(\d{4})-(\d{2})/);
+      if (isoMatch) {
+        mIdx = Math.max(0, Math.min(11, Number(isoMatch[2]) - 1));
+      } else if (p.payment_date) {
+        const dt = new Date(p.payment_date);
+        if (!isNaN(dt.getTime())) mIdx = dt.getMonth();
+      }
+    }
+
+    if (mIdx < 0) mIdx = 0;
     monthTotals[mIdx].amount += Number(p.amount || 0);
     monthTotals[mIdx].count += 1;
   });
